@@ -1,5 +1,7 @@
 # OpenTube
 
+**[Chrome / Edge · Eklentiyi indir / Download extension ZIP · v0.1.0](https://github.com/OFD16/opentube/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip)** · [Releases](https://github.com/OFD16/opentube/releases/tag/companion-v0.1.0)
+
 [Contributing](CONTRIBUTING.md) · [Katkı rehberi](docs/CONTRIBUTING.tr.md) · [Chrome / Edge](docs/EXTENSION.md) · [Discussions](https://github.com/OFD16/opentube/discussions) · [Report an issue](https://github.com/OFD16/opentube/issues/new/choose)
 
 **OpenTube Companion** opens the current YouTube video in a separate analysis window. Load the [extension folder](extension/) unpacked and select a local or HTTPS workspace. Captions support available YouTube languages and translations. The interface and built-in comment signal dictionaries cover Turkish and English.

@@ -721,11 +721,16 @@ function Guide() {
       <>
         <p>
           {english
-            ? "Download the repository ZIP, extract it and load the extension folder in Chrome or Edge using Developer mode → Load unpacked. Open a YouTube video, select a trusted local or HTTPS workspace and click Analyze video. Sign in on the destination site if prompted."
-            : "Depo ZIP dosyasını indirip aç. Chrome veya Edge eklentiler sayfasında Geliştirici modu → Paketlenmemiş öğe yükle ile extension klasörünü seç. YouTube videosunu aç, güvendiğin yerel veya HTTPS çalışma alanını seçip Videoyu analiz et düğmesine bas. Gerekirse açılan sitede giriş yap."}
+            ? "Download the extension ZIP, extract it and load the extension folder in Chrome or Edge using Developer mode → Load unpacked. Open a YouTube video, select a trusted local or HTTPS workspace and click Analyze video. Sign in on the destination site if prompted."
+            : "Eklenti ZIP dosyasını indirip aç. Chrome veya Edge eklentiler sayfasında Geliştirici modu → Paketlenmemiş öğe yükle ile extension klasörünü seç. YouTube videosunu aç, güvendiğin yerel veya HTTPS çalışma alanını seçip Videoyu analiz et düğmesine bas. Gerekirse açılan sitede giriş yap."}
         </p>
-        <a href={repo + "/archive/refs/heads/main.zip"}>
-          {english ? "Download repository ZIP" : "Depoyu ZIP olarak indir"} ↗
+        <a
+          href={
+            repo +
+            "/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip"
+          }
+        >
+          {english ? "Download extension ZIP" : "Eklentiyi ZIP olarak indir"} ↗
         </a>
         <p>
           {english

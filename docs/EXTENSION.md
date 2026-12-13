@@ -2,13 +2,11 @@
 
 [Türkçe](#kurulum) · [English](#installation) · [Source](../extension/)
 
-[GitHub Actions](https://github.com/OFD16/opentube/actions/workflows/test.yml) → main → Artifacts → OpenTube-Companion
-
-Oturum açan kullanıcılar başarılı main çalışmasından küçük eklenti paketini indirebilir. Paket kaldırılmışsa depoyu indir. / Signed-in users can download the small companion bundle from a successful main run. If the artifact has expired, use the repository archive.
+**[Chrome / Edge · Eklentiyi indir / Download extension ZIP · v0.1.0](https://github.com/OFD16/opentube/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip)** · [Releases](https://github.com/OFD16/opentube/releases/tag/companion-v0.1.0)
 
 ## Kurulum
 
-1. [Depoyu indir](https://github.com/OFD16/opentube/archive/refs/heads/main.zip) ve arşivi aç. Kod katkısı yapacaksan klonladığın depoyu kullan.
+1. [Eklenti ZIP dosyasını indir](https://github.com/OFD16/opentube/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip) ve arşivi aç. Kod katkısı yapacaksan klonladığın depoyu kullan.
 2. Chrome’da `chrome://extensions`, Edge’de `edge://extensions` aç. Geliştirici modunu etkinleştir. Paketlenmemiş öğe yükle ile manifest.json dosyasını içeren **extension** klasörünü seç. Eklentiyi araç çubuğuna sabitle.
 3. Bir YouTube videosunda, Shorts veya canlı yayın sayfasında eklentiyi aç. Üç profilin adresi ayrı saklanır.
 
@@ -26,7 +24,7 @@ Eklenti, tıklayınca etkin sekmenin adresine ve başlığına erişir. Adres ve
 
 ## Installation
 
-1. [Download the repository](https://github.com/OFD16/opentube/archive/refs/heads/main.zip) and extract it, or use a local checkout.
+1. [Download the extension ZIP](https://github.com/OFD16/opentube/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip) and extract it, or use a local checkout.
 2. In Chrome open `chrome://extensions`. In Edge open `edge://extensions`. Enable Developer mode and choose Load unpacked. Select the **extension** directory containing manifest.json. Pin the action.
 3. On a YouTube watch, Shorts or live video, select the action. The three profiles store distinct addresses. Use http://localhost:3000 for local Community or http://localhost:3004 for the site preview. Self-hosted and hosted account profiles accept a trusted HTTPS origin from your administrator. There is no preset public service. Omit paths, credentials and query strings.
 4. Save the address and open the account to verify the destination. Sign in only on the trusted site. Community requires no login. Analyze video opens a separate window with comments. A hosted sign-in preserves the selected video.
