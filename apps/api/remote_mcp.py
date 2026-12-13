@@ -58,6 +58,9 @@ def store():
           access TEXT UNIQUE,refresh TEXT UNIQUE,expires INTEGER,until INTEGER,created INTEGER,seen INTEGER);
         CREATE TABLE IF NOT EXISTS mcp_edit(
           grant_id TEXT PRIMARY KEY REFERENCES mcp_grants(id) ON DELETE CASCADE);
+        CREATE TABLE IF NOT EXISTS mcp_edit_period(
+          grant_id TEXT PRIMARY KEY REFERENCES mcp_edit(grant_id) ON DELETE CASCADE,
+          approval_id TEXT NOT NULL UNIQUE);
         CREATE INDEX IF NOT EXISTS mcp_grants_owner ON mcp_grants(owner);
         """)
         yield db
@@ -233,12 +236,16 @@ class Provider:
     async def load_access_token(self, token):
         with store() as db:
             row = db.execute(
-                "SELECT *, grant_id IS NOT NULL AS editable FROM mcp_grants LEFT JOIN mcp_edit ON id=grant_id WHERE access=? AND resource=? AND expires>?",
+                """SELECT g.*, e.grant_id IS NOT NULL AS editable,
+                          coalesce(p.approval_id,g.id) AS approval_id
+                   FROM mcp_grants g LEFT JOIN mcp_edit e ON g.id=e.grant_id
+                   LEFT JOIN mcp_edit_period p ON p.grant_id=e.grant_id
+                   WHERE g.access=? AND g.resource=? AND g.expires>?""",
                 (digest(token), self.resource, now()),
             ).fetchone()
         if row:
             return AccessToken(
-                claims={"grant_id": row["id"]},
+                claims={"approval_id": row["approval_id"]},
                 token=token,
                 client_id=row["client"],
                 subject=row["owner"],
@@ -322,7 +329,7 @@ class Remote:
             db.execute("UPDATE mcp_grants SET seen=? WHERE access=?", (now(), digest(value)))
         from apps.api.mcp_panel import editor_context
 
-        with tenancy.workspace(token.subject), editor_context(token.claims["grant_id"]):
+        with tenancy.workspace(token.subject), editor_context(token.claims["approval_id"]):
             manager = StreamableHTTPSessionManager(
                 server_for(WRITE in token.scopes),
                 stateless=True,
@@ -448,6 +455,31 @@ def install(app, host):
     @app.get("/api/v1/mcp/grants")
     def connections():
         return grants(provider.resource)
+
+    @app.put("/api/v1/mcp/grants/{key}/write")
+    def allow_editing(key: str, request: Request, decision: Decision):
+        # A new owner consent, never an OAuth client or MCP tool operation.
+        if (
+            request.headers.get("origin") != provider.origin
+            or not decision.allow
+            or not decision.write
+        ):
+            raise HTTPException(403, "consent")
+        with store() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                """SELECT g.id FROM mcp_grants g JOIN accounts a ON a.id=g.owner
+                   WHERE g.id=? AND g.owner=? AND a.email=? AND g.resource=? AND g.until>?""",
+                (key, tenancy.current.get(), decision.account, provider.resource, now()),
+            ).fetchone()
+            if not row:
+                raise HTTPException(404, "missing")
+            if db.execute("INSERT OR IGNORE INTO mcp_edit VALUES(?)", (key,)).rowcount:
+                # Old proposals must stay invalid if the owner restores edit access.
+                db.execute(
+                    "INSERT INTO mcp_edit_period VALUES(?,?)", (key, secrets.token_hex(16))
+                )
+        return {"ok": True}
 
     app.add_api_route("/api/v1/mcp/grants/{key}/write", downgrade, methods=["DELETE"])
     app.add_api_route("/api/v1/mcp/grants/{key}", revoke, methods=["DELETE"])

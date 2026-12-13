@@ -594,6 +594,7 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
               />
             ) : page >= 5 ? (
               <Studio
+                account={user}
                 canInvite={canInvite}
                 key={page}
                 lang={lang}

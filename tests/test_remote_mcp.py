@@ -266,10 +266,54 @@ def test_connection(remote, redirect, write):
     assert rpc("tools/call", dict(name="create_watchlist", arguments={"name": "No"})).json()[
         "result"
     ]["isError"]
+    permission = path + "/" + grant["id"] + "/write"
+    consent_body = dict(allow=True, write=True, account="first@example.org")
+    assert owner.put(permission, json=consent_body).status_code == 403
+    assert (
+        owner.put(
+            permission, json=dict(consent_body, allow=False), headers=headers
+        ).status_code
+        == 403
+    )
+    assert (
+        other.put(
+            permission, json=dict(consent_body, account="second@example.org"), headers=headers
+        ).status_code
+        == 404
+    )
+    assert not owner.get(path).json()["clients"][0]["write"]
+    owner.put(permission, json=consent_body, headers=headers).raise_for_status()
+    assert owner.get(path).json()["clients"][0]["write"]
+    assert use("create_watchlist", name="After consent")["id"]
+    if write:
+        assert (
+            owner.post("/api/v1/approvals/" + proposal["id"] + "?accept=true").status_code
+            == 409
+        )
+    renewed = c.post(token, data=dict(refresh, refresh_token=data["refresh_token"])).json()
+    assert "opentube.write" in renewed["scope"]
+    data = renewed
+    assert use("mark_notifications_read")["ok"]
+    change = use("track_channel", channel_id="demo", follow=False)
+    owner.post("/api/v1/approvals/" + change["id"] + "?accept=true").raise_for_status()
+    owner.delete(permission).raise_for_status()
+    assert len(rpc("tools/list", {}).json()["result"]["tools"]) == 23
+    assert (
+        c.post(
+            token,
+            data=dict(
+                refresh,
+                refresh_token=data["refresh_token"],
+                scope="opentube.read opentube.write",
+            ),
+        ).status_code
+        == 400
+    )
     assert not other.get(path).json()["clients"]
     assert other.delete(path + "/" + grant["id"]).status_code == 404
     assert owner.delete(path + "/" + grant["id"]).is_success
     assert rpc("tools/list", {}).status_code == 401
+    assert owner.put(permission, json=consent_body, headers=headers).status_code == 404
     assert (
         c.post(token, data=dict(refresh, refresh_token=data["refresh_token"])).status_code
         == 400

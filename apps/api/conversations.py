@@ -261,7 +261,7 @@ Cite relevant comment numbers, timestamps and video titles. Distinguish samples,
 Never claim you changed anything. Changes require separate dashboard approval. Never request secrets."""
     mode = "hosted accounts" if tenancy.hosted() else "single-user Community"
     remote = (
-        f"Remote MCP URL: https://{api.public_host}/mcp. Use Streamable HTTP, OAuth and user approval. Choose read or edit at consent. Reconnect old read-only clients for editing. Review sensitive proposals and manage grants in Settings."
+        f"Remote MCP URL: https://{api.public_host}/mcp. Use Streamable HTTP, OAuth and user approval. Choose read or edit at consent. Owners can grant or remove editing on existing connections under Settings → MCP connections without reconnecting. Review sensitive proposals and manage grants in Settings."
         if api.public_host
         else "No public MCP URL is configured on this installation."
     )

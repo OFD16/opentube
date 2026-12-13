@@ -320,14 +320,15 @@ def register(server, api, propose, allow_delete, allow_delivery):
             return review("invitation", action=action, ref=ref, quota=quota)
 
 
-def verify_editor(grant_id):
+def verify_editor(approval_id):
     from apps.api.remote_mcp import store
 
     with store() as db:
         if not db.execute(
-            """SELECT 1 FROM mcp_grants JOIN mcp_edit ON grant_id=id
-          WHERE id=? AND owner=? AND until>?""",
-            (grant_id, tenancy.current.get(), studio.now()),
+            """SELECT 1 FROM mcp_grants g JOIN mcp_edit e ON e.grant_id=g.id
+          LEFT JOIN mcp_edit_period p ON p.grant_id=e.grant_id
+          WHERE coalesce(p.approval_id,g.id)=? AND g.owner=? AND g.until>?""",
+            (approval_id, tenancy.current.get(), studio.now()),
         ).fetchone():
             raise HTTPException(409, "expired")
 

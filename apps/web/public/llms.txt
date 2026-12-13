@@ -9,7 +9,7 @@ Self-hosted YouTube research. Turkish and English. Source available under PolyFo
 - API schema /openapi.json
 
 ## Remote MCP
-For hosted HTTPS with OPENTUBE_PUBLIC_HOST use the Streamable HTTP URL from Settings → MCP connections (/mcp on that host). Sign in via OAuth. Read access is the default. Request opentube.read opentube.write for optional editor access. Tools returning pending need owner approval in Settings. Never request secrets. Revoke individual grants in Settings.
+For hosted HTTPS with OPENTUBE_PUBLIC_HOST use the Streamable HTTP URL from Settings → MCP connections (/mcp on that host). Sign in via OAuth. Read access is the default. Request opentube.read opentube.write for optional editor access. Tools returning pending need owner approval in Settings. Never request secrets. Owners can grant or remove editing on existing connections in Settings → MCP connections without reconnecting.
 
 ## Local Community MCP
 Guide /rehber/#mcp. For local Community HTTP set OPENTUBE_MCP_TOKEN (32+ random characters), run uv run python -m apps.mcp_server --http and connect to http://127.0.0.1:3030/mcp using Bearer authentication on the same machine. Docker stdio needs no URL.

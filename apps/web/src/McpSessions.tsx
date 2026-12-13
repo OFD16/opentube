@@ -31,6 +31,15 @@ type Overview = {
   url?: string;
   clients?: Grant[];
 };
+function EditorNotice({ tr }: { tr: boolean }) {
+  return (
+    <p>
+      {tr
+        ? "İstemci tarama başlatabilir, CSV içe aktarabilir, grupları ve koleksiyonları düzenleyebilir, bildirimleri okundu yapabilir, sohbetleri ve dosyaları okuyabilir. Kayıtlı yapay zekâ hizmetlerini kullanabilir ve ücret oluşabilir. Silme, otomasyon, e-posta, davet, yedek ve bağlantı ayarları için ayrıca panelde onay gerekir."
+        : "The client can scan, import CSV, edit groups and collections, mark alerts read, read chats and files, and use saved AI services which may incur charges. Deletion, automation changes, mail, invitations, backup and connection settings need separate dashboard approval."}
+    </p>
+  );
+}
 export function Consent({
   account,
   lang,
@@ -118,11 +127,7 @@ export function Consent({
                   {tr ? "Düzenleme izni ver" : "Allow editing"}
                 </label>
                 {write ? (
-                  <p>
-                    {tr
-                      ? "İstemci tarama başlatabilir, CSV içe aktarabilir, grupları ve koleksiyonları düzenleyebilir, bildirimleri okundu yapabilir, sohbetleri ve dosyaları okuyabilir. Kayıtlı yapay zekâ hizmetlerini kullanabilir ve ücret oluşabilir. Silme, otomasyon, e-posta, davet, yedek ve bağlantı ayarları için ayrıca panelde onay gerekir."
-                      : "The client can scan, import CSV, edit groups and collections, mark alerts read, read chats and files, and use saved AI services which may incur charges. Deletion, automation changes, mail, invitations, backup and connection settings need separate dashboard approval."}
-                  </p>
+                  <EditorNotice tr={tr} />
                 ) : (
                   <p>
                     {tr
@@ -134,8 +139,8 @@ export function Consent({
             ) : (
               <p>
                 {tr
-                  ? "Bu istemci yalnızca okuma izni istedi."
-                  : "This client requested only read access."}
+                  ? "Bu istemci yalnızca okuma izni istedi. Daha sonra Ayarlar → MCP bağlantıları bölümünden düzenleme izni verebilirsin."
+                  : "This client requested read access only. You can grant editing later in Settings → MCP connections."}
               </p>
             )}
             <div className="controls">
@@ -170,7 +175,13 @@ export function Consent({
   );
 }
 
-export function McpSessions({ lang }: { lang: Lang }) {
+export function McpSessions({
+  lang,
+  account,
+}: {
+  lang: Lang;
+  account?: string;
+}) {
   const t = translate(lang);
   const [data, set] = useState<Overview>(),
     [error, fail] = useState(false),
@@ -178,6 +189,35 @@ export function McpSessions({ lang }: { lang: Lang }) {
   const revision = useRef(0);
   const tr = lang === "tr";
   const [copied, mark] = useState(false);
+  const [review, setReview] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  async function setPermission(client: Grant) {
+    setSaving(true);
+    setNotice("");
+    try {
+      await call(
+        "mcp/grants/" + client.id + "/write",
+        client.write ? "DELETE" : "PUT",
+        client.write ? undefined : { account, allow: true, write: true },
+      );
+      setReview("");
+      setNotice(
+        tr
+          ? "Yetki güncellendi. İstemcide araç listesi değişmediyse listeyi yenile."
+          : "Access updated. Refresh the client’s tool list if needed.",
+      );
+      await refresh();
+    } catch {
+      setNotice(
+        tr
+          ? "Yetki güncellenemedi. Bağlantıyı ve oturumunu kontrol et."
+          : "Could not update access. Check the connection and your session.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
   async function refresh(clear = false) {
     const id = ++revision.current;
     wait(true);
@@ -291,8 +331,8 @@ export function McpSessions({ lang }: { lang: Lang }) {
         <>
           <p>
             {tr
-              ? "Gemini, Claude, ChatGPT veya başka bir Streamable HTTP istemcisine bu adresi ekle. Girişte okuma veya düzenleme iznini seç. Eski bağlantılarda düzenleme için yeniden bağlan."
-              : "Add this address in Gemini, Claude, ChatGPT or another Streamable HTTP client. Choose read or edit access when signing in. Reconnect old clients for edit access."}
+              ? "Gemini, Claude, ChatGPT veya başka bir Streamable HTTP istemcisine bu adresi ekle. Girişte okuma veya düzenleme iznini seç. Mevcut bağlantıların izinlerini aşağıdan değiştirebilirsin."
+              : "Add this address in Gemini, Claude, ChatGPT or another Streamable HTTP client. Choose read or edit access when signing in. Manage access for existing connections below."}
           </p>
           <div className="controls">
             <input
@@ -325,6 +365,7 @@ export function McpSessions({ lang }: { lang: Lang }) {
                   : "Copy URL"}
             </button>
           </div>
+          {notice && <p role="status">{notice}</p>}
           {!data.clients?.length && <p>{t("mcpEmpty")}</p>}
           {data.clients?.map((client) => (
             <div className="inviteRow" key={client.id}>
@@ -346,33 +387,33 @@ export function McpSessions({ lang }: { lang: Lang }) {
                   {date(client.seen || client.created)}
                 </small>
               </div>
-              {client.write && (
-                <button
-                  className="outline"
-                  disabled={busy}
-                  onClick={async () => {
+              <button
+                className="outline"
+                disabled={busy || saving}
+                onClick={() => {
+                  if (client.write) {
                     if (
-                      !confirm(
+                      confirm(
                         tr
-                          ? "Düzenleme izni kaldırılsın mı?"
-                          : "Remove edit access?",
+                          ? "Düzenleme izni kaldırılsın mı? Bekleyen değişiklikler geçersiz olur."
+                          : "Remove edit access? Pending changes will become invalid.",
                       )
                     )
-                      return;
-                    try {
-                      await call(
-                        "mcp/grants/" + client.id + "/write",
-                        "DELETE",
-                      );
-                      await refresh();
-                    } catch {
-                      fail(true);
-                    }
-                  }}
-                >
-                  {tr ? "Salt okunur yap" : "Make read only"}
-                </button>
-              )}
+                      void setPermission(client);
+                  } else {
+                    setNotice("");
+                    setReview(client.id);
+                  }
+                }}
+              >
+                {client.write
+                  ? tr
+                    ? "Salt okunur yap"
+                    : "Make read only"
+                  : tr
+                    ? "Düzenleme izni ver"
+                    : "Allow editing"}
+              </button>
               <button
                 className="outline"
                 disabled={busy}
@@ -395,6 +436,48 @@ export function McpSessions({ lang }: { lang: Lang }) {
               >
                 {tr ? "Erişimi kaldır" : "Revoke access"}
               </button>
+              {review === client.id && !client.write && (
+                <section
+                  style={{
+                    flexBasis: "100%",
+                    background: "var(--bg)",
+                    padding: 16,
+                    borderRadius: 12,
+                  }}
+                >
+                  <strong>
+                    {tr ? "Düzenleme yetkisini onayla" : "Confirm edit access"}
+                  </strong>
+                  <p>
+                    <bdi>{client.name}</bdi> · <bdi>{client.origin}</bdi> ·{" "}
+                    {account}
+                  </p>
+                  <p>
+                    {tr
+                      ? "Bu bağlantının mevcut anahtarları hemen düzenleme yetkisi kazanacak. Yalnızca uygulamayı ve adresi tanıyorsan onayla."
+                      : "This connection’s existing tokens will gain edit access immediately. Confirm only if you recognize the app and callback host."}
+                  </p>
+                  <EditorNotice tr={tr} />
+                  <div className="controls">
+                    <button
+                      className="outline"
+                      disabled={saving}
+                      onClick={() => setReview("")}
+                    >
+                      {tr ? "Vazgeç" : "Cancel"}
+                    </button>
+                    <button
+                      className="primary"
+                      disabled={saving || !account}
+                      onClick={() => setPermission(client)}
+                    >
+                      {tr
+                        ? "Okuma ve düzenlemeye izin ver"
+                        : "Allow reading and editing"}
+                    </button>
+                  </div>
+                </section>
+              )}
             </div>
           ))}
         </>

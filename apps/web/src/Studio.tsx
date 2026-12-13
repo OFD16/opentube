@@ -24,6 +24,7 @@ export async function call(path: string, method = "GET", data?: unknown) {
 }
 
 type Props = {
+  account?: string;
   canInvite?: boolean;
   lang: Lang;
   page: number;
@@ -1655,7 +1656,7 @@ export function Studio(props: Props) {
     screen = (
       <>
         {props.canInvite && <Invitations lang={lang} />}
-        <McpSessions lang={lang} />
+        <McpSessions lang={lang} account={props.account} />
         <Approvals lang={lang} />
         <Profiles lang={lang} />
         <MailSettings lang={lang} />
