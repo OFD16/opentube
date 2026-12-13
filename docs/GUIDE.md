@@ -24,7 +24,19 @@ For optional model analysis open the suggestions panel on the transcript, commen
 
 Choose a profile in Settings. Provide an Ollama root URL and model or an OpenAI-compatible base URL including the required API prefix, such as /v1. Remote endpoints require HTTPS. A local HTTP endpoint must use loopback. Enable, save and use the connection test. Model listing requires a compatible tags or models endpoint. Profile zero is the default. Select another enabled profile in Chat to change models.
 
-Chat sends a question and up to 30 stored video records to the selected endpoint. The connection test sends a small request and may incur charges. No automatic cloud fallback is used. Answers can be wrong. Check video IDs and underlying counts. Delete chat history using the chat controls. Use a saved channel for model requests.
+### Media sources
+
+Select a saved channel and video in Media analysis or enter a YouTube watch, Shorts, live or youtu.be link. The app extracts the video ID and requests up to 50 accessible comments automatically. Switch to details, transcript or thumbnail for additional analysis. A CSV-only entry needs a real YouTube link. Private videos, disabled comments or upstream restrictions can leave data unavailable. Use Upload file for local thumbnails, subtitles or video measurements. No file is needed for YouTube.
+
+### Contextual assistant
+
+Open the speech bubble at the bottom right of a page or video dialog. A green indicator means a saved model is enabled. It does not test connectivity. Use Connect AI to configure a profile on the Chat page. The connection test sends a small request and may incur charges. No automatic cloud fallback is used.
+
+The panel and Chat page share a conversation. Use + to start a new one, the history menu to resume, and the trash icon to delete a conversation, its files and any pending tool proposals. Older channel chats migrate into separate conversations. The current message, selected profile, up to 16 recent conversation turns with excerpts and action status, and optional screen and tool data determine the next answer. Older turns remain readable. Changing models can share previous turns with another endpoint.
+
+Open the sliders beside the composer to disable current screen context or MCP access. The app shares selected fields including titles, metrics, filters, visible comments and public IDs. It does not take a screenshot or read credential fields. Asking about comments with an open video can fetch them automatically if they have not been loaded. A request can use multiple model calls. The assistant has its own in-process MCP catalog within the current workspace. External MCP server flags apply separately. Changes, deletion and mail delivery require a proposal reviewed in Settings. Download buttons regenerate exports from current channel data. Verify recommendations and references before acting.
+
+Attach one file per message. Images are resized to JPEG and require a vision-capable endpoint. Text, Markdown, CSV, JSON and subtitles use UTF-8 up to 1 MB and the first 24,000 characters. MP4 and WebM videos, MP3, M4A and WAV audio use local measurements or transcription for up to 120 seconds. Speech needs the optional local model. The model receives the analysis of audio and video. Attachments up to 40 MB are saved in the workspace database and included in backups. Messages can include question forms, metrics, suggestions, inline media and click-to-play YouTube embeds. Rendering depends on the model returning the requested structure. Only approved card types are supported.
 
 ## MCP
 

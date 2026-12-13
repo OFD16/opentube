@@ -1,0 +1,10 @@
+CREATE TABLE conversations(id TEXT PRIMARY KEY, title TEXT NOT NULL, updated INTEGER NOT NULL);
+ALTER TABLE chat ADD COLUMN thread TEXT REFERENCES conversations(id) ON DELETE CASCADE;
+ALTER TABLE chat ADD COLUMN context TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE chat ADD COLUMN tools TEXT NOT NULL DEFAULT '[]';
+CREATE INDEX chat_thread ON chat(thread, id);
+INSERT INTO conversations SELECT lower(hex(randomblob(16))), channel_id, max(created) FROM chat GROUP BY channel_id;
+UPDATE chat SET thread=(SELECT id FROM conversations WHERE title=chat.channel_id);
+UPDATE conversations SET title=coalesce((SELECT name FROM channels WHERE channels.id=conversations.title),title);
+CREATE TABLE chat_actions(token TEXT PRIMARY KEY, turn INTEGER REFERENCES chat ON DELETE CASCADE, state TEXT NOT NULL, expires INTEGER NOT NULL);
+PRAGMA user_version=5;

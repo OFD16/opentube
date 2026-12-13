@@ -126,3 +126,38 @@ def test_local_default(monkeypatch):
         ).status_code
         == 404
     )
+
+
+def test_chat_workspace_boundaries(hosted, monkeypatch):
+    import json
+
+    from packages import connect
+
+    alice = hosted
+    bob = TestClient(main.app, base_url="https://testserver/api/v1/")
+    create(alice, "a@example.org")
+    create(bob, "b@example.org")
+    alice.put("channels/demo/watch", json={"followed": True}).raise_for_status()
+
+    def respond(text, ctx, *args, **kwargs):
+        if not ctx["results"]:
+            return '{"tool":"search_channels","arguments":{}}'
+        return str(len(ctx["results"][0]["result"]))
+
+    monkeypatch.setattr(connect, "answer", respond)
+    body = dict(lang="tr", text="test")
+    result = alice.post(
+        "conversations/upload",
+        data={"message": json.dumps(body)},
+        files={"file": ("input.txt", b"Hello")},
+    ).json()
+    assert result["reply"] == "1"
+    path = "conversations/" + result["thread"]
+    assert bob.get("conversations").json() == []
+    assert bob.get(path).status_code == 404
+    assert bob.get(path + "/files/1").status_code == 404
+    assert bob.post("conversations", json=body).json()["reply"] == "0"
+    assert (
+        bob.post("conversations", json=dict(body, thread=result["thread"])).status_code == 404
+    )
+    assert alice.get(path + "/files/1").content == b"Hello"

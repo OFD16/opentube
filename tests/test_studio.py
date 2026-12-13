@@ -457,7 +457,7 @@ def test_migration_preserves_v1(tmp_path, monkeypatch):
     db.close()
     monkeypatch.setattr(main, "folder", tmp_path)
     with main.database() as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 6
         assert len(main.report(db, "demo")["videos"]) == 18
         assert not wf.rules(db)
 

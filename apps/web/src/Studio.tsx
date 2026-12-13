@@ -1,3 +1,5 @@
+import { ChatView, useAssistant, useScreen } from "./Assistant";
+import { MediaSources } from "./MediaSources";
 import { useState, useEffect, type ReactNode } from "react";
 import { Art } from "./Art";
 import { messages } from "./messages";
@@ -22,6 +24,7 @@ type Props = {
   lang: Lang;
   page: number;
   c?: Report;
+  channels: import("./main").Channel[];
   go: (p: number) => void;
   scan: (s: string) => void;
 };
@@ -137,6 +140,25 @@ function Discovery({ lang, page, scan }: Props) {
   for (const v of rows)
     if (v.channel_id && v.views != null)
       totals.set(v.channel_id, (totals.get(v.channel_id) || 0) + v.views);
+  useScreen({
+    filter: q,
+    fmt,
+    min,
+    max,
+    age,
+    sort,
+    results: rows
+      .slice(0, Math.min(count, 30))
+      .map(({ id, title, channel, channel_id, views, score, label }) => ({
+        id,
+        title,
+        channel,
+        channel_id,
+        views,
+        score,
+        label,
+      })),
+  });
   const volume = [...totals.values()].reduce((sum, v) => sum + v, 0);
   return (
     <>
@@ -334,20 +356,39 @@ type Dashboard = {
 };
 function Automation({ lang, page, c, go }: Props) {
   const { task, status, busy, t, m, error } = useTask(lang);
-  const [slot, choose] = useState(0),
-    [providers, setProviders] = useState<
-      { slot: number; engine: string; model: string; endpoint: string }[]
-    >([]);
+  const { profile, message } = useAssistant();
+  const slot = profile?.slot ?? 0;
   const [data, setData] = useState<Dashboard>({
       rules: [],
       runs: [],
       alerts: [],
     }),
-    [draft, setDraft] = useState<Draft>(),
-    [message, setMessage] = useState(""),
-    [history, setHistory] = useState<
-      { prompt: string; reply: string; created: number }[]
-    >([]);
+    [draft, setDraft] = useState<Draft>();
+  useEffect(() => setDraft(undefined), [message, slot]);
+  useScreen(
+    page === 7
+      ? {
+          rules: data.rules.slice(0, 20).map(({ id, spec, enabled }) => ({
+            id,
+            enabled,
+            name: spec.name,
+            schedule: spec.expression,
+            mode: spec.mode,
+            threshold: spec.threshold,
+          })),
+          runs: data.runs
+            .slice(0, 10)
+            .map(({ id, state, scanned, matches }) => ({
+              id,
+              state,
+              scanned,
+              matches,
+            })),
+        }
+      : page === 8
+        ? { alerts: data.alerts.slice(0, 30) }
+        : {},
+  );
   const [rule, setRule] = useState<Rule>({
     name: m.nav[2],
     mode: "alert",
@@ -374,8 +415,6 @@ function Automation({ lang, page, c, go }: Props) {
       await reload();
       setSmtp((await call("settings/smtp")).enabled);
       setGroups(await call("watchlists"));
-      if (page === 9) setProviders(await call("providers"));
-      if (page === 9 && c) setHistory(await call("chat/" + c.id));
     });
     const timer = setInterval(() => reload().catch(() => {}), 6000);
     return () => clearInterval(timer);
@@ -577,109 +616,35 @@ function Automation({ lang, page, c, go }: Props) {
         </article>
       )}
       {page === 9 && (
-        <article>
-          <h2>
-            {c?.name} {c?.id === "demo" && m.demo}
-          </h2>
-          <p>{t("warning")}</p>
-          {c?.videos.length ? (
-            <Suggestions
-              lang={lang}
-              key={c.id + c.captured}
-              kind="strategy"
-              rows={c.videos.map(({ title, views, score }) => ({
-                text: JSON.stringify({ title, views, score }),
-              }))}
-            />
-          ) : null}
-          <div className="controls">
-            <select
-              aria-label={t("profile")}
-              value={slot}
-              onChange={(e) => {
-                choose(+e.target.value);
-                setDraft(undefined);
-              }}
-            >
-              {!providers.some((p) => p.slot === 0) && (
-                <option value={0}>{t("ai")}</option>
-              )}
-              {providers.map((p) => (
-                <option key={p.slot} value={p.slot}>
-                  {p.model} · {p.endpoint}
-                </option>
-              ))}
-            </select>
-            {history.length > 0 && (
-              <button
-                className="outline"
-                onClick={() =>
-                  confirm(t("delete")) &&
-                  task(async () => {
-                    await call("chat/" + c?.id, "DELETE");
-                    setHistory([]);
-                  })
-                }
-              >
-                {t("clear")}
-              </button>
-            )}
-          </div>
-          <textarea
-            placeholder={t("prompt")}
-            value={message}
-            onChange={(e) => {
-              setMessage(e.target.value);
-              setDraft(undefined);
-            }}
-          />
-          <div className="controls">
-            {providers.some((p) => p.slot === slot) && (
-              <button
-                className="outline"
-                disabled={busy || !message.trim()}
-                onClick={() =>
-                  task(async () => {
-                    setDraft(undefined);
-                    setDraft(
-                      await call("chat/messages", "POST", {
-                        text: message,
-                        slot,
-                        model_draft: true,
-                      }),
-                    );
-                  })
-                }
-              >
-                {t("modelDraft")}
-              </button>
-            )}
-            {[true, false].map((d) => (
-              <button
-                className={d ? "outline" : "primary"}
-                disabled={busy || !message.trim()}
-                key={String(d)}
-                onClick={() =>
-                  task(async () => {
-                    const res = await call("chat/messages", "POST", {
-                      text: message,
-                      cid: c?.id,
-                      draft: d,
-                      slot,
-                    });
-                    if (d) setDraft(res);
-                    else {
-                      setHistory(await call("chat/" + c?.id));
-                      setMessage("");
+        <>
+          <ChatView full>
+            <div className="quick">
+              {[false, true].map((model) =>
+                model && !profile ? null : (
+                  <button
+                    key={String(model)}
+                    disabled={busy || !message.trim()}
+                    onClick={() =>
+                      task(async () => {
+                        setDraft(undefined);
+                        setDraft(
+                          await call("chat/messages", "POST", {
+                            text: message,
+                            slot,
+                            draft: !model,
+                            model_draft: model,
+                          }),
+                        );
+                      })
                     }
-                  })
-                }
-              >
-                {t(d ? "draft" : "ask")}
-              </button>
-            ))}
-          </div>
-        </article>
+                  >
+                    {t(model ? "modelDraft" : "draft")}
+                  </button>
+                ),
+              )}
+            </div>
+          </ChatView>
+        </>
       )}
       {status}
       {(error === "smtp" || error === "ai") && (
@@ -717,14 +682,27 @@ function Automation({ lang, page, c, go }: Props) {
           </div>
         </article>
       )}
-      {page === 9 &&
-        history.map((h) => (
-          <article key={h.created}>
-            <small>{date(h.created)}</small>
-            <h2>{h.prompt}</h2>
-            <p style={{ whiteSpace: "pre-wrap" }}>{h.reply}</p>
-          </article>
-        ))}
+      {page === 9 && (
+        <>
+          {c?.videos.length ? (
+            <article>
+              <h2>{c.name}</h2>
+              <Suggestions
+                lang={lang}
+                key={c.id + c.captured}
+                kind="strategy"
+                rows={c.videos.map(({ title, views, score }) => ({
+                  text: JSON.stringify({ title, views, score }),
+                }))}
+              />
+            </article>
+          ) : null}
+          <div id="modelSetup">
+            <h2>{t("connectAI")}</h2>
+            <Profiles lang={lang} />
+          </div>
+        </>
+      )}
       {page === 7 && (
         <>
           {data.rules.map((a) => (
@@ -1018,6 +996,7 @@ function Settings({
                       (k === "send"),
                     "POST",
                   );
+                if (!smtp) window.dispatchEvent(new Event("opentube-profiles"));
                 edit(false);
                 done(t("done"));
               });
@@ -1146,7 +1125,23 @@ type Analysis = {
   windows?: Record<string, number>;
   cta?: { text: string }[];
 };
-export function Inspector({ lang, id }: { lang: Lang; id?: string }) {
+export function Inspector({
+  lang,
+  id,
+  auto = false,
+  files = false,
+  title,
+  channel,
+}: {
+  lang: Lang;
+  id?: string;
+  auto?: boolean;
+  files?: boolean;
+  title?: string;
+  channel?: Report;
+}) {
+  const [kind, changeKind] = useState("");
+
   const { task, status, busy, t, m } = useTask(lang);
   const [capabilities, cap] = useState<{ ocr: boolean; speech: boolean }>();
   const [transcribe, setTranscribe] = useState(false);
@@ -1160,11 +1155,52 @@ export function Inspector({ lang, id }: { lang: Lang; id?: string }) {
     [query, filter] = useState("");
   const [flag, mark] = useState(""),
     [comments, write] = useState("");
+  function loadKind(k: string) {
+    task(async () => {
+      set(undefined);
+      filter("");
+      mark("");
+      changeKind(k);
+      set(await call("videos/" + encodeURIComponent(id!) + "/" + k));
+    });
+  }
+  useEffect(() => {
+    if (auto && id) loadKind("comments");
+  }, [auto, id]);
   const items = result?.items?.filter(
     (x) =>
       (!flag || x.flags?.includes(flag) || x.terms?.includes(flag)) &&
       x.text.toLocaleLowerCase(lang).includes(query.toLocaleLowerCase(lang)),
   );
+  const { items: _rows, cta, ...metrics } = result || {};
+  useScreen({
+    ...(id ? { video_id: id } : {}),
+    ...(title ? { title, label: title } : {}),
+    ...(channel ? { channel: channel.name, channel_id: channel.id } : {}),
+    kind: result ? kind : undefined,
+    ...(result
+      ? {
+          filter: [flag, query].filter(Boolean).join(" · "),
+          metrics: {
+            ...metrics,
+            description: metrics.description?.slice(0, 2000),
+            ocr: metrics.ocr?.slice(0, 1500),
+            cuts: metrics.cuts?.slice(0, 40),
+            topics: metrics.topics?.map(({ term, count }) => ({ term, count })),
+          },
+          matched: items?.length,
+          items: items
+            ?.slice(0, 50)
+            .map(({ number, start, text, flags, comment }) => ({
+              number,
+              start,
+              text: text.slice(0, 450),
+              flags,
+              comment,
+            })),
+        }
+      : {}),
+  });
   return (
     <div className="inspector">
       {id ? (
@@ -1180,14 +1216,8 @@ export function Inspector({ lang, id }: { lang: Lang; id?: string }) {
                 className="outline"
                 key={k}
                 disabled={busy}
-                onClick={() =>
-                  task(async () => {
-                    set(undefined);
-                    filter("");
-                    mark("");
-                    set(await call("videos/" + id + "/" + k));
-                  })
-                }
+                aria-pressed={kind === k}
+                onClick={() => loadKind(k)}
               >
                 {t(k)}
               </button>
@@ -1209,6 +1239,7 @@ export function Inspector({ lang, id }: { lang: Lang; id?: string }) {
               disabled={busy || !comments.trim()}
               onClick={() =>
                 task(async () => {
+                  changeKind("comments");
                   const items = comments
                     .split(/\r?\n/)
                     .map((text) => text.trim())
@@ -1235,51 +1266,63 @@ export function Inspector({ lang, id }: { lang: Lang; id?: string }) {
               {t("analyzeLocal")}
             </button>
           </details>
-          <p>{t("media")}</p>
-          {capabilities && (
-            <div className="controls">
-              <small>
-                OCR · {capabilities.ocr ? t("enabled") : t("ocrMissing")}
-              </small>
-              {capabilities.speech ? (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={transcribe}
-                    onChange={(e) => setTranscribe(e.target.checked)}
-                  />
-                  {t("transcribe")}
-                </label>
-              ) : (
-                <small>{t("speechMissing")}</small>
+          {files && (
+            <>
+              <p>{t("media")}</p>
+              {capabilities && (
+                <div className="controls">
+                  <small>
+                    OCR · {capabilities.ocr ? t("enabled") : t("ocrMissing")}
+                  </small>
+                  {capabilities.speech ? (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={transcribe}
+                        onChange={(e) => setTranscribe(e.target.checked)}
+                      />
+                      {t("transcribe")}
+                    </label>
+                  ) : (
+                    <small>{t("speechMissing")}</small>
+                  )}
+                </div>
               )}
-            </div>
+              <input
+                type="file"
+                accept=".mp4,.mov,.webm,.srt,.vtt,.png,.jpg,.jpeg,.webp"
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file)
+                    task(async () => {
+                      set(undefined);
+                      filter("");
+                      mark("");
+                      changeKind("file");
+                      if (file.size > 40 * 1024 * 1024) throw Error("size");
+                      const form = new FormData();
+                      form.append("file", file);
+                      set(
+                        await call(
+                          "media?transcribe=" + transcribe,
+                          "POST",
+                          form,
+                        ),
+                      );
+                    });
+                }}
+              />
+            </>
           )}
-          <input
-            type="file"
-            accept=".mp4,.mov,.webm,.srt,.vtt,.png,.jpg,.jpeg,.webp"
-            disabled={busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file)
-                task(async () => {
-                  set(undefined);
-                  filter("");
-                  mark("");
-                  if (file.size > 40 * 1024 * 1024) throw Error("size");
-                  const form = new FormData();
-                  form.append("file", file);
-                  set(
-                    await call("media?transcribe=" + transcribe, "POST", form),
-                  );
-                });
-            }}
-          />
         </article>
       )}
       {status}
       {result && (
         <article>
+          {kind === "comments" && !result.items?.length && (
+            <p>{t("noComments")}</p>
+          )}
           {result.description !== undefined && (
             <>
               <p style={{ whiteSpace: "pre-wrap" }}>{result.description}</p>
@@ -1557,7 +1600,8 @@ export function Studio(props: Props) {
   let screen: ReactNode;
   if (page === 5 || page === 6) screen = <Discovery {...props} />;
   else if (page <= 9) screen = <Automation {...props} />;
-  else if (page === 10) screen = <Inspector lang={lang} />;
+  else if (page === 10)
+    screen = <MediaSources lang={lang} channels={props.channels} c={props.c} />;
   else
     screen = (
       <>

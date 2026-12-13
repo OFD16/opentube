@@ -238,3 +238,114 @@ def test_navigation_during_startup(tmp_path):
         page.wait_for_load_state("networkidle")
         expect(page.get_by_text("Yorumları yapıştır", exact=True)).to_be_visible()
         browser.close()
+
+
+def test_contextual_assistant(tmp_path, monkeypatch):
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    requests = []
+
+    class Model(BaseHTTPRequestHandler):
+        def do_POST(self):
+            data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            info = json.loads(data["messages"][-1]["content"])
+            requests.append(info)
+            answer = {
+                "reply": "Kamera soruları öne çıkıyor.",
+                "suggestions": ["Fikir üret"],
+                "questions": [{"label": "Hedef kitle?", "options": ["Yeni başlayanlar"]}],
+            }
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(
+                json.dumps(
+                    {"choices": [{"message": {"content": json.dumps(answer)}}]}
+                ).encode()
+            )
+
+    monkeypatch.setenv("OPENTUBE_VAULT", str(tmp_path / "vault"))
+    with (
+        HTTPServer(("127.0.0.1", 0), Model) as model,
+        sync_playwright() as pw,
+        server(tmp_path) as url,
+    ):
+        threading.Thread(target=model.serve_forever, daemon=True).start()
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.set_default_timeout(9000)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(url)
+        page.locator(".chatFab").click()
+        page.locator(".floatingChat").get_by_text("AI bağla", exact=True).click()
+        expect(page.locator("#modelSetup")).to_be_visible()
+        page.request.put(
+            url + "/api/v1/settings",
+            data=dict(
+                kind="ai",
+                engine="openai",
+                model="fixture",
+                endpoint=f"http://127.0.0.1:{model.server_port}",
+            ),
+        ).ok
+        page.reload()
+        page.locator(".video-link").first.click()
+        page.get_by_text("Yorumlar", exact=True).click()
+        expect(page.locator("dialog")).to_contain_text("Kamera ayarları")
+        page.locator("dialog .chatFab.ready").click()
+        page.locator(".floatingChat textarea").fill("Yorumları incele")
+        page.locator(".floatingChat textarea").press("Enter")
+        expect(page.locator(".answer")).to_contain_text("Kamera")
+        assert requests[0]["data"]["screen"]["items"][1]["number"] == 2
+        assert not requests[0]["data"]["results"]
+        page.screenshot(path="data/assistant-dialog.png")
+        page.get_by_text("Yeni başlayanlar", exact=True).click()
+        page.get_by_text("Yanıtları gönder", exact=True).click()
+        expect(page.locator(".answer")).to_have_count(2)
+        assert requests[1]["data"]["conversation"][0]["answer"].startswith("Kamera")
+        page.get_by_label("Asistanı kapat").click()
+        page.keyboard.press("Escape")
+        page.locator("nav").get_by_text("Medya analizi").click()
+        page.screenshot(path="data/media-options.png")
+        page.get_by_label("Video seç", exact=True).select_option("sample2")
+        expect(page.locator(".inspector")).to_contain_text("Kamera ayarları")
+        page.locator(".chatFab").click()
+        page.locator(".chatView input[type=file]").set_input_files(
+            {"name": "notes.txt", "mimeType": "text/plain", "buffer": b"test upload"}
+        )
+        page.locator(".chatView textarea").fill("Dosyayı oku")
+        page.locator(".chatView textarea").press("Enter")
+        expect(page.locator(".answer")).to_have_count(3)
+        assert requests[2]["data"]["attachment"]["analysis"]["text"] == "test upload"
+        assert requests[2]["data"]["screen"]["video_id"] == "sample2"
+        page.get_by_label("Yeni sohbet").click()
+        expect(page.locator(".answer")).to_have_count(0)
+        page.get_by_label("Sohbet geçmişi").select_option(index=1)
+        expect(page.locator(".answer")).to_have_count(3)
+        page.set_viewport_size({"width": 390, "height": 820})
+        page.screenshot(path="data/assistant-phone.png")
+        assert page.evaluate("document.documentElement.scrollWidth") <= 390
+        page.get_by_label("Asistanı kapat").click()
+        page.locator(".sourceBox button").filter(has_text="YouTube").click()
+        link = page.locator(".sourceBox input")
+        link.fill("https://example.org/watch?v=abcdefghij0")
+        link.press("Enter")
+        expect(page.locator(".sourceBox [role=alert]")).to_be_visible()
+        page.route(
+            "**/videos/abcdefghij0/comments",
+            lambda route: route.fulfill(
+                json={
+                    "items": [{"text": "Test audience", "comment": "xyz", "number": 1}],
+                    "counts": {"question": 1},
+                }
+            ),
+        )
+        link.fill("https://youtube.com/shorts/abcdefghij0?si=demo")
+        link.press("Enter")
+        expect(page.locator(".inspector")).to_contain_text("Test audience")
+        assert not errors
+        browser.close()
+        model.shutdown()

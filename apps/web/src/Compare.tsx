@@ -1,3 +1,4 @@
+import { useScreen } from "./Assistant";
 import { Format } from "./Studio";
 import { useEffect, useState } from "react";
 import type { Channel, Report } from "./main";
@@ -72,6 +73,13 @@ export function Compare({ channels, active, lang, load }: Props) {
           : null,
       ],
     };
+  });
+  useScreen({
+    pair,
+    fmt,
+    days,
+    comparison: results?.map(({ id, name, values }) => ({ id, name, values })),
+    columns: [t.stats[0], t.videos, ...t.stats.slice(1), t.perK],
   });
   return (
     <div className="comparison">

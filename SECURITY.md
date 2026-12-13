@@ -15,3 +15,7 @@ The accounts Compose file uses HTTP on loopback with Secure cookies disabled for
 Each user has a separate SQLite directory and vault under a server-generated workspace ID. Passwords use Argon2id. Session tokens expire after 12 hours. Logout invalidates the token. Use DELETE /api/v1/auth/session?all_devices=true to revoke all sessions for the current account. The host operator has access to all volumes.
 
 Public deployment needs additional work including a trusted TLS endpoint, Secure cookies, an explicit host and origin configuration, abuse limits, operational monitoring and tested backups. Keep provider allowlists narrow. Local MCP access is intended for the single-user instance.
+
+## Assistant data
+
+Chat messages and uploaded files are stored in the workspace SQLite database. Protect backups accordingly. Deleting a conversation does not remove previously exported backups or data already sent to a provider. Only attach content you may share. The selected provider may receive recent conversation excerpts, a resized image, text excerpts, media analysis and tool results. Screen context and assistant tool use can be turned off separately. Model output is untrusted. Review every proposed change, mail destination and schedule before approval. Video previews can contact YouTube. The assistant renders predefined controls and escaped text.

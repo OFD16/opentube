@@ -21,7 +21,7 @@ def copy_database(source: Path, destination: Path):
             db.backup(out)
             if out.execute("PRAGMA integrity_check").fetchone() != ("ok",) or out.execute(
                 "PRAGMA user_version"
-            ).fetchone() not in ((1,), (2,), (3,), (4,)):
+            ).fetchone() not in ((1,), (2,), (3,), (4,), (5,), (6,)):
                 raise ValueError("Invalid database version or integrity")
             out.execute("SELECT id FROM channels LIMIT 1")
         os.link(temp, destination)

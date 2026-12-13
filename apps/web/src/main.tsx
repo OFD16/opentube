@@ -1,3 +1,4 @@
+import { AssistantProvider, ChatDock } from "./Assistant";
 import {
   WatchGroups,
   Studio,
@@ -274,677 +275,744 @@ function App({ user }: { user?: string }) {
     .split("|")
     .map((p) => p.trim())
     .filter(Boolean);
+  const compactVideo = ({
+    id,
+    title,
+    score,
+    views,
+    published,
+    format,
+  }: Video) => ({ id, title, score, views, published, format });
+  const base = {
+    page: t.nav[page],
+    chat: page === 9,
+    label:
+      detail?.title || ([0, 2, 9].includes(page) && c ? c.name : t.nav[page]),
+    ...([0, 2, 9].includes(page) && c
+      ? {
+          channel: c.name,
+          channel_id: c.id,
+          subscribers: c.subscribers,
+          filter,
+          days,
+          fmt,
+          threshold: page === 2 ? threshold : undefined,
+          videos: rows
+            .slice(offset, offset + (page === 9 ? 30 : 10))
+            .map(compactVideo),
+        }
+      : {}),
+    ...([1, 3].includes(page)
+      ? {
+          channels: visible
+            .slice(0, 50)
+            .map(({ id, name, subscribers, followed }) => ({
+              id,
+              name,
+              subscribers,
+              followed,
+            })),
+          filter,
+        }
+      : {}),
+    ...(detail
+      ? {
+          video_id: detail.id,
+          title: detail.title,
+          video: compactVideo(detail),
+        }
+      : {}),
+  };
   return (
-    <div className={menu ? "shell toggle" : "shell"}>
-      <aside>
-        <div className="brand">
-          <b>
-            <i />
-          </b>
-          <strong>OpenTube</strong>
-        </div>
-        <nav>
-          {[
-            LayoutDashboard,
-            TvMinimalPlay,
-            Zap,
-            Bookmark,
-            Columns2,
-            Compass,
-            Library,
-            Clock,
-            Bell,
-            MessagesSquare,
-            Clapperboard,
-            Settings2,
-          ].map((Icon, i) => (
-            <button
-              key={i}
-              title={t.nav[i]}
-              className={page === i ? "active" : ""}
-              onClick={() => navigate(i)}
-            >
-              <Icon />
-              <span>{t.nav[i]}</span>
-              {i === 8 && !!activity?.unread && (
-                <small className="unread">{activity.unread}</small>
-              )}
-              {i === 3 && (
-                <small>{list.filter((a) => a.followed).length}</small>
-              )}
-            </button>
-          ))}
-        </nav>
-        {user && <SignOut lang={lang} email={user} />}
-        <div className="local">
-          <HardDrive />
-          <span title={user}>{user || t.local}</span>
-        </div>
-      </aside>
-      {menu && (
-        <button
-          aria-label={t.close}
-          className="shade"
-          onClick={() => setMenu(false)}
-        />
-      )}
-      <section>
-        <header>
-          <button aria-label={t.menu} onClick={() => setMenu(!menu)}>
-            <PanelLeft />
-          </button>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              run(() => scan(query));
-            }}
-          >
-            <Search />
-            <input
-              required
-              maxLength={300}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t.search}
-              aria-label={t.search}
-            />
-            <select
-              className="scan-mode"
-              aria-label={translate(lang)("period")}
-              value={scanMode}
-              onChange={(e) => setScanMode(e.target.value)}
-            >
-              {[
-                "video:60",
-                "video:120",
-                "video:240",
-                "short:30",
-                "short:60",
-              ].map((o) => (
-                <option key={o} value={o}>
-                  {o
-                    .replace("video:", "Video · ")
-                    .replace("short:", "Shorts · ")}
-                </option>
-              ))}
-            </select>
-            <button disabled={loading} className="primary" aria-label={t.go}>
-              <span>{t.go}</span>
-              <ArrowRight />
-            </button>
-          </form>
-          <button
-            className="lang"
-            onClick={() => setLang(lang === "tr" ? "en" : "tr")}
-          >
-            {lang === "tr" ? "EN" : "TR"}
-          </button>
-          <button aria-label={t.theme} onClick={() => setDark(!dark)}>
-            {dark ? <Sun /> : <Moon />}
-          </button>
-        </header>
-        <main>
-          <div role="status">
-            {loading && <p>{t.loading}</p>}
-            {job && (
-              <button
-                className="outline"
-                onClick={() => call("jobs/" + job, "DELETE")}
-              >
-                {translate(lang)("cancel")}
-              </button>
-            )}
-            {error && <p className="error">{t[error as "error"]}</p>}
+    <AssistantProvider
+      lang={lang}
+      base={base}
+      go={(p) => {
+        setDetail(undefined);
+        navigate(p);
+      }}
+    >
+      <div className={menu ? "shell toggle" : "shell"}>
+        <aside>
+          <div className="brand">
+            <b>
+              <i />
+            </b>
+            <strong>OpenTube</strong>
           </div>
-          {page >= 5 ? (
-            <Studio
-              key={page}
-              lang={lang}
-              page={page}
-              c={c}
-              go={navigate}
-              scan={(q) => run(() => scan(q))}
-            />
-          ) : page === 4 ? (
-            <Compare
-              load={request}
-              channels={list}
-              active={c?.id}
-              lang={lang}
-            />
-          ) : page === 1 || page === 3 ? (
-            <>
-              <h1>{t.nav[page]}</h1>
-              {page === 3 && (
-                <WatchGroups
-                  key={list
-                    .filter((a) => a.followed)
-                    .map((a) => a.id)
-                    .join(",")}
-                  lang={lang}
-                  channels={list.filter((a) => a.followed)}
-                  onFilter={filterGroup}
-                />
+          <nav>
+            {[
+              LayoutDashboard,
+              TvMinimalPlay,
+              Zap,
+              Bookmark,
+              Columns2,
+              Compass,
+              Library,
+              Clock,
+              Bell,
+              MessagesSquare,
+              Clapperboard,
+              Settings2,
+            ].map((Icon, i) => (
+              <button
+                key={i}
+                title={t.nav[i]}
+                className={page === i ? "active" : ""}
+                onClick={() => navigate(i)}
+              >
+                <Icon />
+                <span>{t.nav[i]}</span>
+                {i === 8 && !!activity?.unread && (
+                  <small className="unread">{activity.unread}</small>
+                )}
+                {i === 3 && (
+                  <small>{list.filter((a) => a.followed).length}</small>
+                )}
+              </button>
+            ))}
+          </nav>
+          {user && <SignOut lang={lang} email={user} />}
+          <div className="local">
+            <HardDrive />
+            <span title={user}>{user || t.local}</span>
+          </div>
+        </aside>
+        {menu && (
+          <button
+            aria-label={t.close}
+            className="shade"
+            onClick={() => setMenu(false)}
+          />
+        )}
+        <section>
+          <header>
+            <button aria-label={t.menu} onClick={() => setMenu(!menu)}>
+              <PanelLeft />
+            </button>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(() => scan(query));
+              }}
+            >
+              <Search />
+              <input
+                required
+                maxLength={300}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t.search}
+                aria-label={t.search}
+              />
+              <select
+                className="scan-mode"
+                aria-label={translate(lang)("period")}
+                value={scanMode}
+                onChange={(e) => setScanMode(e.target.value)}
+              >
+                {[
+                  "video:60",
+                  "video:120",
+                  "video:240",
+                  "short:30",
+                  "short:60",
+                ].map((o) => (
+                  <option key={o} value={o}>
+                    {o
+                      .replace("video:", "Video · ")
+                      .replace("short:", "Shorts · ")}
+                  </option>
+                ))}
+              </select>
+              <button disabled={loading} className="primary" aria-label={t.go}>
+                <span>{t.go}</span>
+                <ArrowRight />
+              </button>
+            </form>
+            <button
+              className="lang"
+              onClick={() => setLang(lang === "tr" ? "en" : "tr")}
+            >
+              {lang === "tr" ? "EN" : "TR"}
+            </button>
+            <button aria-label={t.theme} onClick={() => setDark(!dark)}>
+              {dark ? <Sun /> : <Moon />}
+            </button>
+          </header>
+          <main>
+            <div role="status">
+              {loading && <p>{t.loading}</p>}
+              {job && (
+                <button
+                  className="outline"
+                  onClick={() => call("jobs/" + job, "DELETE")}
+                >
+                  {translate(lang)("cancel")}
+                </button>
               )}
-              {page === 1 && (
-                <div className="controls">
-                  <label className="outline">
-                    {translate(lang)("importCsv")}
-                    <input
-                      type="file"
-                      accept=".csv"
-                      disabled={loading}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          const form = new FormData();
-                          form.append("file", file);
-                          run(() => call("import", "POST", form));
-                          e.target.value = "";
-                        }
-                      }}
-                    />
-                  </label>
-                  <a href="/template.csv" download>
-                    {translate(lang)("template")}
-                  </a>
-                </div>
-              )}
-              {!visible.length && <p>{page === 3 ? t.watchEmpty : t.add}</p>}
-              {visible.map((a) => (
-                <article className="item" key={a.id}>
-                  <button
-                    disabled={loading}
-                    onClick={() =>
-                      run(() => request(api + "/" + a.id + "/videos"))
-                    }
-                  >
-                    {a.name} {a.id === "demo" && <em>{t.demo}</em>}
-                    <ArrowRight />
-                  </button>
-                  <button
-                    disabled={loading}
-                    onClick={() =>
-                      run(async () => {
-                        await request(api + "/" + a.id + "/watch", "PUT", {
-                          followed: !a.followed,
-                        });
-                        if (c?.id === a.id)
-                          return request(api + "/" + a.id + "/videos");
-                      }, false)
-                    }
-                  >
-                    {a.followed ? <Check /> : <Bookmark />}
-                    {a.followed ? t.following : t.follow}
-                  </button>
-                  {page === 1 && (
+              {error && <p className="error">{t[error as "error"]}</p>}
+            </div>
+            {page >= 5 ? (
+              <Studio
+                key={page}
+                lang={lang}
+                page={page}
+                c={c}
+                go={navigate}
+                channels={list}
+                scan={(q) => run(() => scan(q))}
+              />
+            ) : page === 4 ? (
+              <Compare
+                load={request}
+                channels={list}
+                active={c?.id}
+                lang={lang}
+              />
+            ) : page === 1 || page === 3 ? (
+              <>
+                <h1>{t.nav[page]}</h1>
+                {page === 3 && (
+                  <WatchGroups
+                    key={list
+                      .filter((a) => a.followed)
+                      .map((a) => a.id)
+                      .join(",")}
+                    lang={lang}
+                    channels={list.filter((a) => a.followed)}
+                    onFilter={filterGroup}
+                  />
+                )}
+                {page === 1 && (
+                  <div className="controls">
+                    <label className="outline">
+                      {translate(lang)("importCsv")}
+                      <input
+                        type="file"
+                        accept=".csv"
+                        disabled={loading}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const form = new FormData();
+                            form.append("file", file);
+                            run(() => call("import", "POST", form));
+                            e.target.value = "";
+                          }
+                        }}
+                      />
+                    </label>
+                    <a href="/template.csv" download>
+                      {translate(lang)("template")}
+                    </a>
+                  </div>
+                )}
+                {!visible.length && <p>{page === 3 ? t.watchEmpty : t.add}</p>}
+                {visible.map((a) => (
+                  <article className="item" key={a.id}>
                     <button
-                      aria-label={t.remove}
                       disabled={loading}
                       onClick={() =>
-                        confirm(t.confirm) &&
+                        run(() => request(api + "/" + a.id + "/videos"))
+                      }
+                    >
+                      {a.name} {a.id === "demo" && <em>{t.demo}</em>}
+                      <ArrowRight />
+                    </button>
+                    <button
+                      disabled={loading}
+                      onClick={() =>
                         run(async () => {
-                          await request(api + "/" + a.id, "DELETE");
-                          return latest();
+                          await request(api + "/" + a.id + "/watch", "PUT", {
+                            followed: !a.followed,
+                          });
+                          if (c?.id === a.id)
+                            return request(api + "/" + a.id + "/videos");
                         }, false)
                       }
                     >
-                      <Trash2 />
+                      {a.followed ? <Check /> : <Bookmark />}
+                      {a.followed ? t.following : t.follow}
                     </button>
-                  )}
-                </article>
-              ))}
-              {page === 1 && !list.some((a) => a.id === "demo") && (
-                <button onClick={() => run(() => request("/api/v1/sample"))}>
-                  {t.sample}
-                </button>
-              )}
-            </>
-          ) : (
-            c && (
-              <>
-                <div className="profile">
-                  <div className="avatar">
-                    {c.id === "demo" ? <Mountain /> : c.name[0]}
-                  </div>
-                  <div className="identity">
-                    <h1>
-                      {c.name} {c.id === "demo" && <em>{t.demo}</em>}
-                    </h1>
-                    <small>
-                      {c.handle || c.id} · {c.scanned} {t.scanned}
-                    </small>
-                  </div>
-                  <a
-                    className="outline"
-                    href={
-                      "/api/v1/reports/" +
-                      c.id +
-                      "?days=" +
-                      days +
-                      "&format=" +
-                      fmt
-                    }
-                  >
-                    PDF
-                  </a>
-                  {c.id !== "demo" && !c.id.startsWith("csv-") && (
-                    <button
+                    {page === 1 && (
+                      <button
+                        aria-label={t.remove}
+                        disabled={loading}
+                        onClick={() =>
+                          confirm(t.confirm) &&
+                          run(async () => {
+                            await request(api + "/" + a.id, "DELETE");
+                            return latest();
+                          }, false)
+                        }
+                      >
+                        <Trash2 />
+                      </button>
+                    )}
+                  </article>
+                ))}
+                {page === 1 && !list.some((a) => a.id === "demo") && (
+                  <button onClick={() => run(() => request("/api/v1/sample"))}>
+                    {t.sample}
+                  </button>
+                )}
+              </>
+            ) : (
+              c && (
+                <>
+                  <div className="profile">
+                    <div className="avatar">
+                      {c.id === "demo" ? <Mountain /> : c.name[0]}
+                    </div>
+                    <div className="identity">
+                      <h1>
+                        {c.name} {c.id === "demo" && <em>{t.demo}</em>}
+                      </h1>
+                      <small>
+                        {c.handle || c.id} · {c.scanned} {t.scanned}
+                      </small>
+                    </div>
+                    <a
                       className="outline"
+                      href={
+                        "/api/v1/reports/" +
+                        c.id +
+                        "?days=" +
+                        days +
+                        "&format=" +
+                        fmt
+                      }
+                    >
+                      PDF
+                    </a>
+                    {c.id !== "demo" && !c.id.startsWith("csv-") && (
+                      <button
+                        className="outline"
+                        disabled={loading}
+                        title={t.sync}
+                        onClick={() =>
+                          run(
+                            () => request(api + "/" + c.id + "/sync", "POST"),
+                            false,
+                          )
+                        }
+                      >
+                        <RefreshCw />
+                      </button>
+                    )}
+                    <button
                       disabled={loading}
-                      title={t.sync}
+                      className={c.followed ? "outline" : "primary"}
                       onClick={() =>
                         run(
-                          () => request(api + "/" + c.id + "/sync", "POST"),
+                          () =>
+                            request(api + "/" + c.id + "/watch", "PUT", {
+                              followed: !c.followed,
+                            }),
                           false,
                         )
                       }
                     >
-                      <RefreshCw />
+                      {c.followed ? <Check /> : <Bookmark />}
+                      {c.followed ? t.following : t.follow}
                     </button>
-                  )}
-                  <button
-                    disabled={loading}
-                    className={c.followed ? "outline" : "primary"}
-                    onClick={() =>
-                      run(
-                        () =>
-                          request(api + "/" + c.id + "/watch", "PUT", {
-                            followed: !c.followed,
-                          }),
-                        false,
-                      )
-                    }
-                  >
-                    {c.followed ? <Check /> : <Bookmark />}
-                    {c.followed ? t.following : t.follow}
-                  </button>
-                </div>
-                {page === 0 && (
-                  <>
-                    {activity &&
-                      (!activity.worker ||
-                        !!activity.active ||
-                        !!activity.unread) && (
-                        <div className="controls schedule-summary">
-                          {!activity.worker && (
-                            <span>{translate(lang)("workerOff")}</span>
-                          )}
-                          {!!activity.next && (
-                            <button onClick={() => navigate(7)}>
-                              <Clock />
-                              {activity.active} · {translate(lang)("next")} ·{" "}
-                              {new Date(activity.next * 1000).toLocaleString(
-                                lang,
-                              )}
-                            </button>
-                          )}
-                          {!!activity.unread && (
-                            <button onClick={() => navigate(8)}>
-                              <Bell />
-                              {activity.unread} {t.nav[8]}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    <div className="stats">
-                      {[Users, Eye, ChartColumn, Activity].map((Icon, i) => (
-                        <article key={i}>
-                          <div>
-                            <Icon />
-                            {t.stats[i]}
-                          </div>
-                          <strong>
-                            {num(
-                              [
-                                c.subscribers,
-                                size ? total : null,
-                                size ? Math.round(total / size) : null,
-                                mid,
-                              ][i],
+                  </div>
+                  {page === 0 && (
+                    <>
+                      {activity &&
+                        (!activity.worker ||
+                          !!activity.active ||
+                          !!activity.unread) && (
+                          <div className="controls schedule-summary">
+                            {!activity.worker && (
+                              <span>{translate(lang)("workerOff")}</span>
                             )}
-                          </strong>
-                        </article>
-                      ))}
-                    </div>
-                    <div className="panels">
-                      <article className="graph">
-                        <div className="row">
-                          <h2>{t.plot}</h2>
-                          <small>● {t.views}</small>
-                        </div>
-                        {size ? (
-                          <div className="plot">
-                            <div>
-                              {[4, 3, 2, 1, 0].map((i) => (
-                                <small key={i}>
-                                  {Intl.NumberFormat(lang, {
-                                    notation: "compact",
-                                  }).format((i * ceiling) / 4)}
-                                </small>
-                              ))}
-                            </div>
-                            <svg
-                              viewBox="0 0 600 172"
-                              preserveAspectRatio="none"
-                              role="img"
-                              aria-label={t.chart}
-                            >
-                              <defs>
-                                <linearGradient id="fill" x2="0" y2="1">
-                                  <stop stopColor="#7657ff" stopOpacity=".35" />
-                                  <stop
-                                    offset="1"
-                                    stopColor="#7657ff"
-                                    stopOpacity=".02"
-                                  />
-                                </linearGradient>
-                              </defs>
-                              {[0, 1, 2, 3, 4].map((i) => (
-                                <path
-                                  key={i}
-                                  d={"M0 " + (6 + i * 40) + "h600"}
-                                  stroke="var(--line)"
-                                  strokeDasharray="4 4"
-                                />
-                              ))}
-                              {paths.map((p, i) => (
-                                <g key={i}>
-                                  <polygon
-                                    points={
-                                      p.split(",")[0] +
-                                      ",166 " +
-                                      p +
-                                      " " +
-                                      p.split(" ").at(-1)?.split(",")[0] +
-                                      ",166"
-                                    }
-                                    fill="url(#fill)"
-                                  />
-                                  <polyline
-                                    points={p}
-                                    fill="none"
-                                    stroke="#7354ff"
-                                    strokeWidth="3"
-                                    strokeLinejoin="round"
-                                    vectorEffect="non-scaling-stroke"
-                                  />
-                                </g>
-                              ))}
-                              {series.map(
-                                (v, i) =>
-                                  v.views != null && (
-                                    <circle
-                                      key={i}
-                                      cx={x(i)}
-                                      cy={y(v.views)}
-                                      r={v === top ? 5 : 3}
-                                      fill="#7354ff"
-                                      stroke="white"
-                                      onClick={() => setDetail(v)}
-                                    >
-                                      <title>
-                                        {v.title + " · " + num(v.views)}
-                                      </title>
-                                    </circle>
-                                  ),
-                              )}
-                            </svg>
+                            {!!activity.next && (
+                              <button onClick={() => navigate(7)}>
+                                <Clock />
+                                {activity.active} · {translate(lang)("next")} ·{" "}
+                                {new Date(activity.next * 1000).toLocaleString(
+                                  lang,
+                                )}
+                              </button>
+                            )}
+                            {!!activity.unread && (
+                              <button onClick={() => navigate(8)}>
+                                <Bell />
+                                {activity.unread} {t.nav[8]}
+                              </button>
+                            )}
                           </div>
-                        ) : (
-                          <p>{t.empty}</p>
                         )}
-                        <div className="axis">
-                          {series
-                            .filter(
-                              (_, i) =>
-                                i === 0 ||
-                                i === series.length - 1 ||
-                                i === Math.floor(series.length / 2),
-                            )
-                            .map((v) => (
-                              <small key={v.id}>{date(v.published)}</small>
-                            ))}
-                        </div>
-                      </article>
-                      <article className="featured">
-                        <h2>
-                          <Zap />
-                          {t.best}
-                        </h2>
-                        {top && (
-                          <button onClick={() => setDetail(top)}>
-                            <div className="cover">
-                              <Art id={top.id} />
-                              <b>{duration(top.duration)}</b>
+                      <div className="stats">
+                        {[Users, Eye, ChartColumn, Activity].map((Icon, i) => (
+                          <article key={i}>
+                            <div>
+                              <Icon />
+                              {t.stats[i]}
                             </div>
-                            <div className="row">
-                              <strong>{top.title}</strong>
-                              {top.score != null && <em>{score(top)}</em>}
+                            <strong>
+                              {num(
+                                [
+                                  c.subscribers,
+                                  size ? total : null,
+                                  size ? Math.round(total / size) : null,
+                                  mid,
+                                ][i],
+                              )}
+                            </strong>
+                          </article>
+                        ))}
+                      </div>
+                      <div className="panels">
+                        <article className="graph">
+                          <div className="row">
+                            <h2>{t.plot}</h2>
+                            <small>● {t.views}</small>
+                          </div>
+                          {size ? (
+                            <div className="plot">
+                              <div>
+                                {[4, 3, 2, 1, 0].map((i) => (
+                                  <small key={i}>
+                                    {Intl.NumberFormat(lang, {
+                                      notation: "compact",
+                                    }).format((i * ceiling) / 4)}
+                                  </small>
+                                ))}
+                              </div>
+                              <svg
+                                viewBox="0 0 600 172"
+                                preserveAspectRatio="none"
+                                role="img"
+                                aria-label={t.chart}
+                              >
+                                <defs>
+                                  <linearGradient id="fill" x2="0" y2="1">
+                                    <stop
+                                      stopColor="#7657ff"
+                                      stopOpacity=".35"
+                                    />
+                                    <stop
+                                      offset="1"
+                                      stopColor="#7657ff"
+                                      stopOpacity=".02"
+                                    />
+                                  </linearGradient>
+                                </defs>
+                                {[0, 1, 2, 3, 4].map((i) => (
+                                  <path
+                                    key={i}
+                                    d={"M0 " + (6 + i * 40) + "h600"}
+                                    stroke="var(--line)"
+                                    strokeDasharray="4 4"
+                                  />
+                                ))}
+                                {paths.map((p, i) => (
+                                  <g key={i}>
+                                    <polygon
+                                      points={
+                                        p.split(",")[0] +
+                                        ",166 " +
+                                        p +
+                                        " " +
+                                        p.split(" ").at(-1)?.split(",")[0] +
+                                        ",166"
+                                      }
+                                      fill="url(#fill)"
+                                    />
+                                    <polyline
+                                      points={p}
+                                      fill="none"
+                                      stroke="#7354ff"
+                                      strokeWidth="3"
+                                      strokeLinejoin="round"
+                                      vectorEffect="non-scaling-stroke"
+                                    />
+                                  </g>
+                                ))}
+                                {series.map(
+                                  (v, i) =>
+                                    v.views != null && (
+                                      <circle
+                                        key={i}
+                                        cx={x(i)}
+                                        cy={y(v.views)}
+                                        r={v === top ? 5 : 3}
+                                        fill="#7354ff"
+                                        stroke="white"
+                                        onClick={() => setDetail(v)}
+                                      >
+                                        <title>
+                                          {v.title + " · " + num(v.views)}
+                                        </title>
+                                      </circle>
+                                    ),
+                                )}
+                              </svg>
                             </div>
-                            <small>
-                              {num(top.views)} {t.views.toLowerCase()}
-                            </small>
-                          </button>
-                        )}
-                      </article>
-                    </div>
-                  </>
-                )}
-                {page === 0 && <History key={c.id} c={c} lang={lang} />}
-                <article className="table">
-                  <div className="tools">
-                    <h2>
-                      {page === 2 ? t.nav[2] : t.videos}{" "}
-                      <small>{rows.length}</small>
-                    </h2>
-                    {page === 2 && (
+                          ) : (
+                            <p>{t.empty}</p>
+                          )}
+                          <div className="axis">
+                            {series
+                              .filter(
+                                (_, i) =>
+                                  i === 0 ||
+                                  i === series.length - 1 ||
+                                  i === Math.floor(series.length / 2),
+                              )
+                              .map((v) => (
+                                <small key={v.id}>{date(v.published)}</small>
+                              ))}
+                          </div>
+                        </article>
+                        <article className="featured">
+                          <h2>
+                            <Zap />
+                            {t.best}
+                          </h2>
+                          {top && (
+                            <button onClick={() => setDetail(top)}>
+                              <div className="cover">
+                                <Art id={top.id} />
+                                <b>{duration(top.duration)}</b>
+                              </div>
+                              <div className="row">
+                                <strong>{top.title}</strong>
+                                {top.score != null && <em>{score(top)}</em>}
+                              </div>
+                              <small>
+                                {num(top.views)} {t.views.toLowerCase()}
+                              </small>
+                            </button>
+                          )}
+                        </article>
+                      </div>
+                    </>
+                  )}
+                  {page === 0 && <History key={c.id} c={c} lang={lang} />}
+                  <article className="table">
+                    <div className="tools">
+                      <h2>
+                        {page === 2 ? t.nav[2] : t.videos}{" "}
+                        <small>{rows.length}</small>
+                      </h2>
+                      {page === 2 && (
+                        <label>
+                          {t.threshold}{" "}
+                          <input
+                            type="number"
+                            min={0}
+                            step=".5"
+                            value={threshold}
+                            onChange={(e) => {
+                              setThreshold(+e.target.value);
+                              setOffset(0);
+                            }}
+                          />
+                          ×
+                        </label>
+                      )}
                       <label>
-                        {t.threshold}{" "}
+                        <Search />
                         <input
-                          type="number"
-                          min={0}
-                          step=".5"
-                          value={threshold}
+                          placeholder={t.filter}
+                          aria-label={t.filter}
+                          value={filter}
                           onChange={(e) => {
-                            setThreshold(+e.target.value);
+                            setFilter(e.target.value);
                             setOffset(0);
                           }}
                         />
-                        ×
                       </label>
-                    )}
-                    <label>
-                      <Search />
-                      <input
-                        placeholder={t.filter}
-                        aria-label={t.filter}
-                        value={filter}
+                      <select
+                        aria-label={t.date}
+                        value={days}
                         onChange={(e) => {
-                          setFilter(e.target.value);
+                          setDays(+e.target.value);
+                          setOffset(0);
+                        }}
+                      >
+                        {[0, 7, 30, 90, 365].map((n) => (
+                          <option value={n} key={n}>
+                            {n ? n + " " + t.days : t.all}
+                          </option>
+                        ))}
+                      </select>
+                      <Format
+                        lang={lang}
+                        value={fmt}
+                        set={(v) => {
+                          setFmt(v);
                           setOffset(0);
                         }}
                       />
-                    </label>
-                    <select
-                      aria-label={t.date}
-                      value={days}
-                      onChange={(e) => {
-                        setDays(+e.target.value);
-                        setOffset(0);
-                      }}
-                    >
-                      {[0, 7, 30, 90, 365].map((n) => (
-                        <option value={n} key={n}>
-                          {n ? n + " " + t.days : t.all}
-                        </option>
-                      ))}
-                    </select>
-                    <Format
-                      lang={lang}
-                      value={fmt}
-                      set={(v) => {
-                        setFmt(v);
-                        setOffset(0);
-                      }}
-                    />
-                    <select
-                      aria-label={t.sort}
-                      value={sort}
-                      onChange={(e) => {
-                        setSort(e.target.value);
-                        setOffset(0);
-                      }}
-                    >
-                      <option value="views">{t.views}</option>
-                      <option value="score">{t.score}</option>
-                      <option value="published">{t.newest}</option>
-                    </select>
-                    <button
-                      className="outline"
-                      title={t.export}
-                      aria-label={t.export}
-                      onClick={download}
-                    >
-                      <Download />
-                    </button>
-                  </div>
-                  <div className="scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t.video}</th>
-                          <th>{t.date}</th>
-                          <th>{t.time}</th>
-                          <th>{t.views}</th>
-                          <th title={t.rule}>
-                            {t.score} <Info size={13} />
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rows.slice(offset, offset + 10).map((v) => (
-                          <tr key={v.id}>
-                            <td>
-                              <button
-                                className="video-link"
-                                title={v.title}
-                                onClick={() => setDetail(v)}
-                              >
-                                <span className="thumb">
-                                  <Art id={v.id} />
-                                </span>
-                                <span className="video-title">{v.title}</span>
-                              </button>
-                            </td>
-                            <td>{date(v.published)}</td>
-                            <td>{duration(v.duration)}</td>
-                            <td>
-                              <strong>{num(v.views)}</strong>
-                            </td>
-                            <td>
-                              <em
-                                className={(v.score || 0) >= 5 ? "" : "muted"}
-                              >
-                                {score(v)}
-                              </em>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {!rows.length && <p>{t.empty}</p>}
-                  {rows.length > 10 && (
-                    <div className="pager">
-                      <button
-                        disabled={!offset}
-                        onClick={() => setOffset(offset - 10)}
+                      <select
+                        aria-label={t.sort}
+                        value={sort}
+                        onChange={(e) => {
+                          setSort(e.target.value);
+                          setOffset(0);
+                        }}
                       >
-                        {t.back}
-                      </button>
-                      {offset + 1}–{Math.min(offset + 10, rows.length)} /{" "}
-                      {rows.length}
+                        <option value="views">{t.views}</option>
+                        <option value="score">{t.score}</option>
+                        <option value="published">{t.newest}</option>
+                      </select>
                       <button
-                        disabled={offset + 10 >= rows.length}
-                        onClick={() => setOffset(offset + 10)}
+                        className="outline"
+                        title={t.export}
+                        aria-label={t.export}
+                        onClick={download}
                       >
-                        {t.next}
+                        <Download />
                       </button>
                     </div>
-                  )}
-                </article>
-                <p>
-                  {t.updated} · {new Date(c.captured).toLocaleString(lang)} ·{" "}
-                  {videos.length - size} {t.missing}
-                  <br />
-                  {t.approx}
-                </p>
-              </>
-            )
-          )}
-        </main>
-      </section>
-      {detail && (
-        <dialog
-          ref={(el) => {
-            if (el && !el.open) el.showModal();
-          }}
-          aria-labelledby="video-name"
-          onClick={(event) => {
-            const dialog = event.currentTarget;
-            if (event.target !== dialog) return;
-            const { left, right, top, bottom } = dialog.getBoundingClientRect();
-            if (
-              event.clientX < left ||
-              event.clientX > right ||
-              event.clientY < top ||
-              event.clientY > bottom
-            )
-              dialog.close();
-          }}
-          onClose={() => setDetail(undefined)}
-        >
-          <button
-            autoFocus
-            aria-label={t.close}
-            onClick={(event) => event.currentTarget.closest("dialog")?.close()}
+                    <div className="scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{t.video}</th>
+                            <th>{t.date}</th>
+                            <th>{t.time}</th>
+                            <th>{t.views}</th>
+                            <th title={t.rule}>
+                              {t.score} <Info size={13} />
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {rows.slice(offset, offset + 10).map((v) => (
+                            <tr key={v.id}>
+                              <td>
+                                <button
+                                  className="video-link"
+                                  title={v.title}
+                                  onClick={() => setDetail(v)}
+                                >
+                                  <span className="thumb">
+                                    <Art id={v.id} />
+                                  </span>
+                                  <span className="video-title">{v.title}</span>
+                                </button>
+                              </td>
+                              <td>{date(v.published)}</td>
+                              <td>{duration(v.duration)}</td>
+                              <td>
+                                <strong>{num(v.views)}</strong>
+                              </td>
+                              <td>
+                                <em
+                                  className={(v.score || 0) >= 5 ? "" : "muted"}
+                                >
+                                  {score(v)}
+                                </em>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {!rows.length && <p>{t.empty}</p>}
+                    {rows.length > 10 && (
+                      <div className="pager">
+                        <button
+                          disabled={!offset}
+                          onClick={() => setOffset(offset - 10)}
+                        >
+                          {t.back}
+                        </button>
+                        {offset + 1}–{Math.min(offset + 10, rows.length)} /{" "}
+                        {rows.length}
+                        <button
+                          disabled={offset + 10 >= rows.length}
+                          onClick={() => setOffset(offset + 10)}
+                        >
+                          {t.next}
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                  <p>
+                    {t.updated} · {new Date(c.captured).toLocaleString(lang)} ·{" "}
+                    {videos.length - size} {t.missing}
+                    <br />
+                    {t.approx}
+                  </p>
+                </>
+              )
+            )}
+          </main>
+        </section>
+        {detail && (
+          <dialog
+            ref={(el) => {
+              if (el && !el.open) el.showModal();
+            }}
+            aria-labelledby="video-name"
+            onClick={(event) => {
+              const dialog = event.currentTarget;
+              if (event.target !== dialog) return;
+              const { left, right, top, bottom } =
+                dialog.getBoundingClientRect();
+              if (
+                event.clientX < left ||
+                event.clientX > right ||
+                event.clientY < top ||
+                event.clientY > bottom
+              )
+                dialog.close();
+            }}
+            onClose={() => setDetail(undefined)}
           >
-            <X />
-          </button>
-          <h2 id="video-name">{detail.title}</h2>
-          <p>
-            {date(detail.published)} · {duration(detail.duration)} ·{" "}
-            {num(detail.views)} {t.views} · {score(detail)}
-          </p>
-          <strong>
-            {detail.n} {t.refs} · {t.median} {num(detail.baseline)}
-          </strong>
-          {detail.speed != null && (
-            <p>
-              {translate(lang)("diff")} · {num(detail.speed)}{" "}
-              {translate(lang)("speed")}
-            </p>
-          )}
-          <p>{t.rule}</p>
-          {!detail.id.startsWith("csv-") && (
-            <Inspector key={detail.id} lang={lang} id={detail.id} />
-          )}
-          <p>
-            {t.updated} · {new Date(detail.captured).toLocaleString(lang)}
-          </p>
-          {!detail.id.startsWith("sample") && !detail.id.startsWith("csv-") && (
-            <a
-              target="_blank"
-              rel="noreferrer"
-              href={"https://www.youtube.com/watch?v=" + detail.id}
+            <button
+              autoFocus
+              aria-label={t.close}
+              onClick={(event) =>
+                event.currentTarget.closest("dialog")?.close()
+              }
             >
-              {t.open} <ExternalLink size={14} />
-            </a>
-          )}
-        </dialog>
-      )}
-    </div>
+              <X />
+            </button>
+            <h2 id="video-name">{detail.title}</h2>
+            <p>
+              {date(detail.published)} · {duration(detail.duration)} ·{" "}
+              {num(detail.views)} {t.views} · {score(detail)}
+            </p>
+            <strong>
+              {detail.n} {t.refs} · {t.median} {num(detail.baseline)}
+            </strong>
+            {detail.speed != null && (
+              <p>
+                {translate(lang)("diff")} · {num(detail.speed)}{" "}
+                {translate(lang)("speed")}
+              </p>
+            )}
+            <p>{t.rule}</p>
+            {!detail.id.startsWith("csv-") && (
+              <Inspector key={detail.id} lang={lang} id={detail.id} />
+            )}
+            <p>
+              {t.updated} · {new Date(detail.captured).toLocaleString(lang)}
+            </p>
+            {!detail.id.startsWith("sample") &&
+              !detail.id.startsWith("csv-") && (
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href={"https://www.youtube.com/watch?v=" + detail.id}
+                >
+                  {t.open} <ExternalLink size={14} />
+                </a>
+              )}
+            <ChatDock />
+          </dialog>
+        )}
+        {!detail && page !== 9 && <ChatDock />}
+      </div>
+    </AssistantProvider>
   );
 }
 createRoot(document.getElementById("root")!).render(

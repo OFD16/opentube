@@ -132,7 +132,7 @@ def mail(subject="", lines=None, attachment=None, recipient=None):
             client.send_message(msg)
 
 
-def answer(question, context, slot=0, *, instruction=None):
+def answer(question, context, slot=0, *, instruction=None, image=None):
     cfg = config("ai" + str(slot) if slot else "ai")
     local = cfg["engine"] == "ollama"
     url = cfg["endpoint"].rstrip("/") + ("/api/chat" if local else "/chat/completions")
@@ -148,6 +148,14 @@ def answer(question, context, slot=0, *, instruction=None):
             "content": json.dumps({"question": question, "data": context}, ensure_ascii=False),
         },
     ]
+    if image:
+        if local:
+            messages[-1]["images"] = [image]
+        else:
+            messages[-1]["content"] = [
+                {"type": "text", "text": messages[-1]["content"]},
+                {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + image}},
+            ]
     result = httpx.post(
         url,
         json={"model": cfg["model"], "messages": messages, "stream": False},

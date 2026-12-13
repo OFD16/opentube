@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 
-from apps.api import accounts, studio
+from apps.api import accounts, conversations, studio
 from packages import collectors, tenancy
 from packages.analytics import measure
 
@@ -23,6 +23,7 @@ app = FastAPI(title="OpenTube", lifespan=studio.lifetime)
 app.state.api = api
 app.include_router(accounts.router)
 app.include_router(studio.router)
+app.include_router(conversations.router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -58,7 +59,7 @@ async def prevent_cross_origin(request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     if path == "/" or path.endswith(".html"):
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' https://i.ytimg.com data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            "default-src 'self'; img-src 'self' https://i.ytimg.com data: blob:; frame-src https://www.youtube-nocookie.com; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
     return response
 
@@ -81,9 +82,9 @@ def database(preview=False):
         db.execute("PRAGMA foreign_keys=ON")
         with lock:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version > 4:
+            if version > 6:
                 raise RuntimeError("Unsupported schema")
-            for number in range(version + 1, 5):
+            for number in range(version + 1, 7):
                 sql = Path(__file__).with_name(f"{number:03d}.sql").read_text(encoding="utf-8")
                 db.executescript("BEGIN IMMEDIATE;" + sql + "COMMIT;")
         with db:

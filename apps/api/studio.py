@@ -486,6 +486,10 @@ def approve(request: Request, key: str, accept: bool = False):
         ).fetchone()
         if not item:
             raise HTTPException(404, "expired")
+        db.execute(
+            "UPDATE chat_actions SET state=? WHERE token=?",
+            ("approved" if accept else "declined", key),
+        )
         if not accept:
             return {"ok": True}
         data = json.loads(item["payload"])
@@ -626,6 +630,7 @@ def download_backup(request: Request):
         copy_database(tenancy.scoped(api.folder) / "opentube.db", path)
         with closing(sqlite3.connect(path)) as db:
             db.execute("PRAGMA secure_delete=ON")
+            db.execute("UPDATE chat_actions SET state='expired' WHERE state='pending'")
             db.execute("DELETE FROM drafts")
             db.execute("DELETE FROM approvals")
             db.execute(
