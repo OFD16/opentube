@@ -1,4 +1,43 @@
 export const text = {
+  disabledProfile: ["Devre dışı", "Disabled"],
+  customProvider: ["Özel sağlayıcı", "Custom provider"],
+  profileLabel: ["Profil adı (isteğe bağlı)", "Profile name (optional)"],
+  apiProtocol: ["API biçimi", "API protocol"],
+  localAI: ["Yerel sunucular", "Local servers"],
+  cloudAI: ["Bulut servisleri", "Cloud services"],
+  authentication: ["Kimlik doğrulama", "Authentication"],
+  automatic: ["Otomatik", "Automatic"],
+  noKey: ["Anahtar kullanma", "No API key"],
+  apiKey: ["API anahtarı", "API key"],
+  enterModel: [
+    "Model kimliği yaz veya listele",
+    "Enter model ID or list models",
+  ],
+  chooseModel: ["Model seç", "Choose a model"],
+  customHint: [
+    "Temel adresi varsa /v1 gibi sürüm bölümüyle gir. Yukarıdaki istek yolu otomatik eklenir. Uzak bağlantılarda HTTPS kullan.",
+    "Enter the base URL including any version such as /v1. The request path above is appended automatically. Use HTTPS for remote servers.",
+  ],
+  hostedAI: [
+    "Hesaplı sürümde sunucu yöneticisinin izin verdiği adresler kullanılabilir.",
+    "Account mode requires the host to allow the exact endpoint.",
+  ],
+  dockerAI: [
+    "Bu adres Docker üzerinden bilgisayarındaki sunucuya bağlanır. Sunucunun Docker’dan erişilebilir olması gerekir.",
+    "This address connects to the host computer from Docker. The server must be reachable from the container.",
+  ],
+  providerNotice: [
+    "Model listesi ve bağlantı testi seçtiğin adrese istek gönderir. Test ücretli olabilir. Anahtar yalnızca aynı adres, API biçimi ve kimlik doğrulama için korunur.",
+    "Listing models and testing contact the selected endpoint. Tests may incur charges. Keys are reused only for matching endpoints, protocols and authentication.",
+  ],
+  invalidProvider: [
+    "API adresini, model kimliğini ve zaman aşımını kontrol et.",
+    "Check the endpoint, model ID and timeout.",
+  ],
+  modelListFailed: [
+    "Model listesi alınamadı. Adresi ve anahtarı kontrol et veya model kimliğini elle gir.",
+    "Could not list models. Check the address and key or enter the model ID manually.",
+  ],
   savedSource: ["Kayıtlı videolar", "Saved videos"],
   linkSource: ["YouTube bağlantısı", "YouTube link"],
   fileSource: ["Dosya yükle", "Upload file"],

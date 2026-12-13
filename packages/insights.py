@@ -76,7 +76,7 @@ class Source(BaseModel):
 class Content(BaseModel):
     kind: Literal["comments", "transcript", "strategy"]
     lang: Literal["tr", "en"]
-    slot: int = Field(default=0, ge=0, le=9)
+    slot: int = Field(default=0, ge=0, le=connect.providers.SLOTS - 1)
     items: list[Source] = Field(min_length=1, max_length=100)
 
 

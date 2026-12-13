@@ -22,7 +22,24 @@ Open a video and choose Comments to inspect up to 50 accessible comments. In Med
 
 For optional model analysis open the suggestions panel on the transcript, comment results or channel chat. The send button identifies the model and endpoint. Only the first 100 records, with up to 750 text characters each, are submitted along with record IDs and available timestamps. Expand source references to check each suggestion. The server validates the JSON structure and reference range. Check factual accuracy yourself.
 
-Choose a profile in Settings. Provide an Ollama root URL and model or an OpenAI-compatible base URL including the required API prefix, such as /v1. Remote endpoints require HTTPS. A local HTTP endpoint must use loopback. Enable, save and use the connection test. Model listing requires a compatible tags or models endpoint. Profile zero is the default. Select another enabled profile in Chat to change models.
+### Model profiles
+
+Use Settings or Chat → Connect AI. Choose one of 50 profile slots and select a provider. For Azure OpenAI enter the resource base URL ending in /openai/v1 and the deployment name. Local presets use loopback in source mode and host.docker.internal in Docker. The service must be reachable from the container. Account mode additionally requires operator approval of each base URL through OPENTUBE_AI_ENDPOINTS.
+
+For a custom provider, select the API protocol, enter an optional label, a base URL and the required authentication method. Use HTTPS for remote endpoints. The app appends the request path displayed under the profile name. Keep credentials out of URLs. The key field remains blank after saving. Changing the base URL, protocol or authentication method clears key reuse. Choose no authentication and save to remove a stored key.
+
+| Protocol | Appended request path | Automatic key format |
+| --- | --- | --- |
+| OpenAI Chat Completions | /chat/completions | Bearer |
+| OpenAI Responses | /responses | Bearer |
+| Anthropic Messages | /messages | x-api-key |
+| Google Gemini | /models/{model}:generateContent | x-goog-api-key |
+| Cohere Chat v2 | /chat | Bearer |
+| Ollama | /api/chat | Bearer when a key is present |
+
+List models before saving, or enter the exact model ID manually. Listing contacts only the chosen service. Some services omit discovery, require an API key or list models unsuitable for chat. Save and enable the profile before testing. The test makes a model request and can incur charges. The assistant and source-based analyses can use any enabled profile. Image input, context limits and structured replies depend on the selected model and service. Presets are configuration shortcuts. Regional variants and alternative protocols are listed separately.
+
+Endpoint references include the [Models.dev catalog](https://models.dev/), [Gemini API](https://ai.google.dev/api/generate-content), [Anthropic Messages](https://platform.claude.com/docs/en/api/messages/create), [Cohere Chat](https://docs.cohere.com/v2/reference/chat), [Ollama Cloud](https://docs.ollama.com/cloud), [OpenAI Responses](https://platform.openai.com/docs/api-reference/responses/create) and [Azure OpenAI](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle).
 
 ### Media sources
 

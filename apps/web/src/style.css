@@ -1439,3 +1439,89 @@ main {
     min-width: 320px;
   }
 }
+
+.providerSetup > .controls {
+  margin-top: 0;
+  justify-content: space-between;
+}
+.providerSetup > .controls select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.providerForm {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: none;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.providerChoice,
+.modelPicker {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.providerForm label {
+  padding: 0;
+  border: 0;
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.providerForm input:not([type="checkbox"]),
+.providerForm select {
+  width: 100%;
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--panel);
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+.providerForm input:read-only,
+.providerForm select:disabled {
+  background: var(--bg);
+  color: var(--dim);
+}
+.providerForm small {
+  color: var(--dim);
+  line-height: 1.5;
+}
+.providerForm .controls {
+  margin: 0;
+}
+.providerForm .controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.providerForm .controls input[type="number"] {
+  max-width: 92px;
+}
+.providerForm .modelPicker {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.protocolHint {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 11px;
+  font-size: 13px;
+}
+.protocolHint code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .providerChoice,
+  .providerForm .modelPicker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

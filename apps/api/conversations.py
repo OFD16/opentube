@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api/v1/conversations")
 class Message(BaseModel):
     thread: str | None = Field(default=None, max_length=64)
     text: str = Field(min_length=1, max_length=3000)
-    slot: int = Field(default=0, ge=0, le=9)
+    slot: int = Field(default=0, ge=0, le=connect.providers.SLOTS - 1)
     lang: str = Field(pattern="^(tr|en)$")
     screen: dict = Field(default_factory=dict)
     tools: bool = True

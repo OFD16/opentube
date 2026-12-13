@@ -349,3 +349,45 @@ def test_contextual_assistant(tmp_path, monkeypatch):
         assert not errors
         browser.close()
         model.shutdown()
+
+
+def test_provider_setup(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENTUBE_VAULT", str(tmp_path / "vault"))
+    with sync_playwright() as pw, server(tmp_path) as url:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        page = browser.new_page(viewport={"width": 1366, "height": 900})
+        page.set_default_timeout(6500)
+        page.goto(url)
+        page.locator("nav").get_by_text("Ayarlar", exact=True).click()
+        form = page.locator(".providerForm")
+        provider = form.locator("select").first
+        expect(provider.locator("option")).to_have_count(62)
+        provider.select_option("Anthropic · Claude")
+        expect(form.locator('input[type="url"]')).to_have_value("https://api.anthropic.com/v1")
+        form.locator("input[type=password]").fill("temporary")
+        provider.select_option("Google Gemini")
+        expect(form.locator("input[type=password]")).to_have_value("")
+        page.screenshot(path="data/providers-desktop.png")
+        provider.select_option("custom")
+        form.locator("input[type=url]").fill("https://example.org/v1")
+        form.locator("input[type=password]").fill("fixture")
+        form.get_by_placeholder("Özel sağlayıcı").fill("Workspace")
+        page.route(
+            "**/providers/0/models", lambda route: route.fulfill(json=["mock-v1", "mock-v2"])
+        )
+        form.get_by_text("Modelleri listele").click()
+        form.get_by_label("Model seç").select_option("mock-v2")
+        form.get_by_text("Kaydet", exact=True).click()
+        expect(form.get_by_role("status")).to_have_text("İşlem tamamlandı")
+        page.locator(".chatFab.ready").click()
+        expect(page.locator(".composer select")).to_contain_text("Workspace · mock-v2")
+        page.get_by_label("Asistanı kapat").click()
+        page.reload()
+        page.locator("nav").get_by_text("Ayarlar", exact=True).click()
+        expect(provider).to_have_value("custom")
+        expect(form.locator("input[type=password]")).to_have_value("")
+        page.set_viewport_size({"width": 390, "height": 820})
+        assert page.evaluate("document.documentElement.scrollWidth") <= 390
+        page.screenshot(path="data/providers-mobile.png", full_page=True)
+        browser.close()

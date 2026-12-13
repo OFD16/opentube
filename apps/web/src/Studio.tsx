@@ -1,3 +1,4 @@
+import { Profiles } from "./Providers";
 import { ChatView, useAssistant, useScreen } from "./Assistant";
 import { MediaSources } from "./MediaSources";
 import { useState, useEffect, type ReactNode } from "react";
@@ -805,63 +806,21 @@ function Automation({ lang, page, c, go }: Props) {
     </>
   );
 }
-function Profiles({ lang }: { lang: Lang }) {
-  const [slot, select] = useState(0);
-  const t = translate(lang);
-  return (
-    <>
-      <div className="controls">
-        {t("profile")}
-        <select
-          aria-label={t("profile")}
-          value={slot}
-          onChange={(e) => select(+e.target.value)}
-        >
-          {Array.from({ length: 10 }, (_, i) => (
-            <option key={i} value={i}>
-              {i === 0 ? t("generic") : "#" + i}
-            </option>
-          ))}
-        </select>
-      </div>
-      <Settings lang={lang} kind="ai" key={slot} slot={slot} />
-    </>
-  );
-}
-function Settings({
-  lang,
-  kind,
-  slot = 0,
-}: {
-  lang: Lang;
-  kind: "smtp" | "ai";
-  slot?: number;
-}) {
+function MailSettings({ lang }: { lang: Lang }) {
+  const kind = "smtp",
+    suffix = "?slot=0";
   const { task, status, busy, t, m } = useTask(lang);
-  const smtp = kind === "smtp";
-  const [models, listModels] = useState<string[]>([]);
-  const suffix = "?slot=" + slot;
-  const defaults: Record<string, string | number | boolean> = smtp
-    ? {
-        kind,
-        host: "",
-        port: 587,
-        security: "STARTTLS",
-        sender: "",
-        recipient: "",
-        username: "",
-        secret: "",
-        enabled: false,
-      }
-    : {
-        kind,
-        engine: "ollama",
-        endpoint: "http://127.0.0.1:11434",
-        model: "",
-        secret: "",
-        timeout: 40,
-        enabled: false,
-      };
+  const defaults: Record<string, string | number | boolean> = {
+    kind,
+    host: "",
+    port: 587,
+    security: "STARTTLS",
+    sender: "",
+    recipient: "",
+    username: "",
+    secret: "",
+    enabled: false,
+  };
   const [profile, set] = useState(defaults),
     [result, done] = useState(""),
     [dirty, edit] = useState(false);
@@ -877,52 +836,19 @@ function Settings({
   }
   return (
     <article>
-      <h2>{smtp ? "SMTP" : "AI"}</h2>
-      {!smtp && (
-        <>
-          <p>{t("warning")}</p>
-          <div className="controls">
-            <button
-              className="outline"
-              disabled={busy || dirty || !profile.enabled}
-              onClick={() =>
-                task(async () =>
-                  listModels(
-                    await call("providers/" + slot + "/models", "POST"),
-                  ),
-                )
-              }
-            >
-              {t("models")}
-            </button>
-            {models.length > 0 && (
-              <select
-                value={String(profile.model)}
-                onChange={(e) => update("model", e.target.value)}
-              >
-                {models.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            )}
-          </div>
-        </>
-      )}
+      <h2>SMTP</h2>
       <div className="fields">
         {Object.keys(defaults)
           .filter((k) => k !== "kind" && k !== "enabled")
           .map((k) => (
             <label key={k}>
               {t(k)}
-              {k === "engine" || k === "security" ? (
+              {k === "security" ? (
                 <select
                   value={String(profile[k])}
                   onChange={(e) => update(k, e.target.value)}
                 >
-                  {(smtp
-                    ? ["STARTTLS", "TLS", "local"]
-                    : ["ollama", "openai"]
-                  ).map((s) => (
+                  {["STARTTLS", "TLS", "local"].map((s) => (
                     <option key={s}>{s}</option>
                   ))}
                 </select>
@@ -961,7 +887,7 @@ function Settings({
           />
           {t("enabled")}
         </label>
-        {["save", "test", ...(smtp ? ["send"] : []), "delete"].map((k) => (
+        {["save", "test", "send", "delete"].map((k) => (
           <button
             key={k}
             disabled={
@@ -996,7 +922,6 @@ function Settings({
                       (k === "send"),
                     "POST",
                   );
-                if (!smtp) window.dispatchEvent(new Event("opentube-profiles"));
                 edit(false);
                 done(t("done"));
               });
@@ -1030,7 +955,7 @@ function Suggestions({
 }) {
   const { t, status, busy, task } = useTask(lang);
   const [profiles, update] = useState<
-    { slot: number; model: string; endpoint: string }[]
+    { slot: number; provider: string; model: string; endpoint: string }[]
   >([]);
   const [points, show] = useState<
     { finding: string; suggestion: string; sources: number[] }[]
@@ -1073,7 +998,7 @@ function Suggestions({
                 })
               }
             >
-              {t("sendAnalysis")} · {p.model} · {p.endpoint}
+              {t("sendAnalysis")} · {p.provider} · {p.model} · {p.endpoint}
             </button>
           ))}
         </>
@@ -1607,7 +1532,7 @@ export function Studio(props: Props) {
       <>
         <Approvals lang={lang} />
         <Profiles lang={lang} />
-        <Settings lang={lang} kind="smtp" />
+        <MailSettings lang={lang} />
         <article>
           <strong>OpenTube · © 2026 Ömer Faruk Demirsoy (OFD16)</strong>
           <p>

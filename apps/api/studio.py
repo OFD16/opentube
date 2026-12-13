@@ -354,7 +354,7 @@ class ModelDraft(BaseModel, extra="forbid"):
 
 
 class Prompt(BaseModel):
-    slot: int = Field(default=0, ge=0, le=9)
+    slot: int = Field(default=0, ge=0, le=connect.providers.SLOTS - 1)
     text: str = Field(min_length=1, max_length=3000)
     cid: str = ""
     draft: bool = False
@@ -534,21 +534,23 @@ def approve(request: Request, key: str, accept: bool = False):
 
 
 def profile_key(kind, slot):
-    if not 0 <= slot <= 9:
+    if not 0 <= slot < connect.providers.SLOTS:
         raise HTTPException(422, "invalid")
     return f"ai{slot}" if kind == "ai" and slot else kind
 
 
 @router.get("/providers")
-def providers():
+def providers(include_disabled: bool = False):
     rows = []
-    for i in range(10):
+    for i in range(connect.providers.SLOTS):
         data = connect.config(profile_key("ai", i), False)
-        if data.get("enabled"):
+        if data.get("enabled") or (include_disabled and data):
             rows.append(
                 {
                     "slot": i,
+                    "enabled": data["enabled"],
                     "model": data["model"],
+                    "provider": connect.providers.display_name(data),
                     "engine": data["engine"],
                     "endpoint": data["endpoint"],
                 }
@@ -556,26 +558,31 @@ def providers():
     return rows
 
 
-@router.post("/providers/{slot}/models")
-def models(slot: int):
-    import httpx
+@router.get("/provider-catalog")
+def provider_catalog():
+    return {
+        "presets": connect.providers.presets(),
+        "slots": connect.providers.SLOTS,
+        "protocols": connect.providers.PATHS,
+        "hosted": tenancy.hosted(),
+    }
 
-    cfg = connect.config(profile_key("ai", slot))
-    local = cfg["engine"] == "ollama"
+
+@router.post("/providers/{slot}/models")
+def models(slot: int, body: connect.Connection | None = None):
+    key = profile_key("ai", slot)
+    if body:
+        if tenancy.hosted() and body.endpoint not in os.getenv(
+            "OPENTUBE_AI_ENDPOINTS", ""
+        ).split(","):
+            raise HTTPException(403, "restricted")
+        _, cfg = connect.credentials(body, slot)
+    else:
+        cfg = connect.config(key)
     try:
-        result = httpx.get(
-            cfg["endpoint"].rstrip("/") + ("/api/tags" if local else "/models"),
-            headers={"Authorization": "Bearer " + cfg["secret"]} if cfg["secret"] else {},
-            timeout=cfg["timeout"],
-            trust_env=False,
-        )
-        result.raise_for_status()
-        return [
-            item["name" if local else "id"]
-            for item in result.json()["models" if local else "data"]
-        ][:200]
+        return connect.providers.models(cfg)
     except Exception:
-        raise HTTPException(502, "connection") from None
+        raise HTTPException(502, "modelListFailed") from None
 
 
 @router.delete("/chat/{cid}")

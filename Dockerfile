@@ -17,6 +17,7 @@ COPY packages packages
 COPY apps/api apps/api
 COPY apps/mcp_server.py apps/mcp_server.py
 COPY --from=web /web/dist apps/web/dist
+ENV OPENTUBE_DOCKER=1
 USER 10001:10001
 EXPOSE 3000
 CMD [".venv/bin/uvicorn","apps.api.main:app","--host","0.0.0.0","--port","3000"]

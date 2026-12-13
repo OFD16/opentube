@@ -25,7 +25,12 @@ import { messages } from "./messages";
 import { call } from "./Studio";
 
 type Screen = Record<string, unknown> & { label?: string; video_id?: string };
-type Model = { slot: number; model: string; endpoint: string };
+type Model = {
+  slot: number;
+  provider: string;
+  model: string;
+  endpoint: string;
+};
 type Card = {
   metrics?: { label: string; value: string }[];
   thumbnail?: boolean;
@@ -612,7 +617,7 @@ export function ChatView({
                 >
                   {profiles.map((p) => (
                     <option key={p.slot} value={p.slot}>
-                      {p.model} · {p.endpoint}
+                      {p.provider} · {p.model} · {p.endpoint}
                     </option>
                   ))}
                 </select>
