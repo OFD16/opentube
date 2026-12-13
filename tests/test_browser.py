@@ -219,3 +219,22 @@ def test_group_selection(tmp_path):
         page.get_by_text("Önizle", exact=True).click()
         expect(page.locator(".preview")).to_contain_text("Travel")
         browser.close()
+
+
+def test_navigation_during_startup(tmp_path):
+    with sync_playwright() as pw, server(tmp_path) as url:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        page = browser.new_page()
+        # Hold the initial sample until the user has left the dashboard.
+        pending = []
+        page.route("**/api/v1/sample", lambda route: pending.append(route))
+        with page.expect_request("**/api/v1/sample"):
+            page.goto(url)
+        page.locator("nav").get_by_text("Medya analizi", exact=True).click()
+        expect(page.get_by_text("Yorumları yapıştır", exact=True)).to_be_visible()
+        with page.expect_response("**/api/v1/channels"):
+            pending[0].continue_()
+        page.wait_for_load_state("networkidle")
+        expect(page.get_by_text("Yorumları yapıştır", exact=True)).to_be_visible()
+        browser.close()

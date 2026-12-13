@@ -197,7 +197,7 @@ function App({ user }: { user?: string }) {
     return request(first ? api + "/" + first.id + "/videos" : "/api/v1/sample");
   }
   useEffect(() => {
-    run(latest);
+    run(latest, false);
   }, []);
   useEffect(() => {
     localStorage.theme = dark ? "dark" : "light";
