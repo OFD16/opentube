@@ -606,3 +606,32 @@ def test_invitation_link(tmp_path, monkeypatch):
         expect(owner.locator(".inviteRow button")).to_have_count(2)
         expect(owner.locator(".inviteLink")).to_have_count(0)
         browser.close()
+
+
+def test_extension_guide_tab(tmp_path):
+    with sync_playwright() as pw, server(tmp_path) as url:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        for path, width in [("/app/", 1366), ("/tanitim/", 390)]:
+            page = browser.new_page(locale="tr-TR", viewport={"width": width, "height": 800})
+            page.set_default_timeout(6000)
+            page.goto(url + path)
+            page.get_by_label("Sonraki slayt").click()
+            with page.expect_popup() as popup:
+                page.get_by_role("link", name="Eklentiyi keşfet").click()
+            guide = popup.value
+            expect(page).to_have_url(url + path)
+            expect(guide).to_have_url(url + "/rehber/#extension")
+            expect(guide.locator('aside a[aria-current="location"]')).to_have_attribute(
+                "href", "#extension"
+            )
+            guide.evaluate("document.fonts.ready")
+            expect(guide.locator("#extension h2")).to_be_in_viewport()
+            expect(guide.locator("#extension .extensionDownload")).to_be_in_viewport()
+            guide.locator('aside a[href="#mcp"]').click()
+            expect(guide.locator('aside a[aria-current="location"]')).to_have_attribute(
+                "href", "#mcp"
+            )
+            guide.close()
+            page.close()
+        browser.close()

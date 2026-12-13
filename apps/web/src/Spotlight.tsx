@@ -61,6 +61,7 @@ export function Spotlight({
         : "Explore comments and captions in a separate window with the Chrome and Edge extension.",
       action: tr ? "Eklentiyi keşfet" : "Get the extension",
       href: "/rehber/#extension",
+      newTab: true,
     },
     {
       icon: Bot,
@@ -125,7 +126,12 @@ export function Spotlight({
         )}
       </div>
       {slide.href ? (
-        <a className="spotAction" href={slide.href}>
+        <a
+          className="spotAction"
+          href={slide.href}
+          target={slide.newTab ? "_blank" : undefined}
+          rel={slide.newTab ? "noopener noreferrer" : undefined}
+        >
           {slide.action}
           <ArrowUpRight />
         </a>

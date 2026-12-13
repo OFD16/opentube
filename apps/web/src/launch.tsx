@@ -496,7 +496,18 @@ function Landing() {
 
 function Site() {
   useEffect(() => {
-    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    const target = document.getElementById(location.hash.slice(1));
+    if (!target) return;
+    target.scrollIntoView();
+    const initialHash = location.hash;
+    const initialScroll = window.scrollY;
+    void document.fonts.ready.then(() => {
+      if (
+        location.hash === initialHash &&
+        Math.abs(window.scrollY - initialScroll) < 2
+      )
+        target.scrollIntoView();
+    });
   }, []);
   return (
     <>
@@ -508,6 +519,12 @@ function Site() {
 }
 createRoot(document.getElementById("root")!).render(<Site />);
 function Guide() {
+  const [active, setActive] = useState(location.hash);
+  useEffect(() => {
+    const update = () => setActive(location.hash);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   const [query, search] = useState("");
   const sections: [string, string, ReactNode][] = [
     [
@@ -736,12 +753,14 @@ function Guide() {
             : "Eklenti ZIP dosyasını indirip aç. Chrome veya Edge eklentiler sayfasında Geliştirici modu → Paketlenmemiş öğe yükle ile extension klasörünü seç. YouTube videosunu aç, güvendiğin yerel veya HTTPS çalışma alanını seçip Videoyu analiz et düğmesine bas. Gerekirse açılan sitede giriş yap."}
         </p>
         <a
+          className="extensionDownload"
           href={
             repo +
             "/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip"
           }
         >
-          {english ? "Download extension ZIP" : "Eklentiyi ZIP olarak indir"} ↗
+          <Download />{" "}
+          {english ? "Download extension ZIP" : "Eklentiyi ZIP olarak indir"}
         </a>
         <p>
           {english
@@ -824,7 +843,11 @@ function Guide() {
           />
         </label>
         {links.map(([key, title]) => (
-          <a key={key} href={"#" + key}>
+          <a
+            key={key}
+            href={"#" + key}
+            aria-current={active === "#" + key ? "location" : undefined}
+          >
             {title}
           </a>
         ))}
