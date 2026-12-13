@@ -704,8 +704,8 @@ function Guide() {
         />
         <p>
           {english
-            ? "Sign in to OpenTube. Verify the account and callback host before approving read access. Revoke it in Settings. Self-hosted servers require HTTPS, secure cookies, account mode and OPENTUBE_PUBLIC_HOST."
-            : "OpenTube’a giriş yap. Hesabını ve geri dönüş adresini kontrol edip okuma izni ver. Erişimi Ayarlar’dan kaldırabilirsin. Kendi sunucunda HTTPS, güvenli çerezler, hesap modu ve OPENTUBE_PUBLIC_HOST gerekir."}
+            ? "Sign in to OpenTube. Check the account and callback host. Read access is the default. Select Allow editing to scan channels, import CSV, manage collections and groups, access chats and run analyses. Review sensitive changes in Settings. Reconnect older clients to request edit access. Self-hosted servers require HTTPS, secure cookies, account mode and OPENTUBE_PUBLIC_HOST."
+            : "OpenTube’a giriş yap. Hesabını ve geri dönüş adresini kontrol et. Varsayılan izin salt okumadır. Kanal tarama, CSV aktarma, koleksiyon ve grup yönetimi, sohbetler ve analizler için Düzenleme izni ver seçeneğini işaretle. Hassas işlemleri Ayarlar’da onayla. Eski bağlantılara düzenleme izni vermek için yeniden bağlan. Kendi sunucunda HTTPS, güvenli çerezler, hesap modu ve OPENTUBE_PUBLIC_HOST gerekir."}
         </p>
         <h3>Community · Docker</h3>
         <p>

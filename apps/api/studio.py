@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from youtube_transcript_api import RequestBlocked
 
 from apps.api import accounts
@@ -488,7 +488,7 @@ def live(body: Scan, enrich: bool = False):
 @router.get("/mcp/sessions")
 def sessions(request: Request):
     if request.app.state.api.public_host:
-        return {"supported":False,"sessions":[],"remote":True}
+        return {"supported": False, "sessions": [], "remote": True}
     return mcp_activity.overview(request.app.state.api.folder)
 
 
@@ -505,8 +505,14 @@ def approvals(request: Request):
         ]
 
 
+class ApprovalInput(BaseModel):
+    secret: SecretStr = SecretStr("")
+
+
 @router.post("/approvals/{key}")
-def approve(request: Request, key: str, accept: bool = False):
+def approve(
+    request: Request, key: str, accept: bool = False, credentials: ApprovalInput | None = None
+):
     with request.app.state.api.database() as db:
         item = db.execute(
             "DELETE FROM approvals WHERE token=? AND expires>? RETURNING *", (key, now())
@@ -520,6 +526,13 @@ def approve(request: Request, key: str, accept: bool = False):
         if not accept:
             return {"ok": True}
         data = json.loads(item["payload"])
+        from apps.api import mcp_panel
+
+        if source := data.pop("_grant", None):
+            mcp_panel.verify_editor(source)
+        if item["action"] == "panel":
+            db.commit()
+            return mcp_panel.apply(request, data, credentials)
         if item["action"] == "send_report":
             channel = request.app.state.api.report(db, data["channel_id"])
             expected = insights.message_payload(channel, connect.config("smtp")["recipient"])
@@ -534,6 +547,11 @@ def approve(request: Request, key: str, accept: bool = False):
                 raise HTTPException(502, "connection") from None
             return {"ok": True}
         if item["action"] == "create":
+            if (
+                data.get("email")
+                and data.get("recipient") != connect.config("smtp")["recipient"]
+            ):
+                raise HTTPException(409, "expired")
             preview = wf.preview(db, wf.Rule.model_validate(data), now())
             return wf.confirm(db, preview["token"], now())
         if item["action"] == "track":

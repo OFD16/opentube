@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import hashlib
+import json
 import secrets
 from urllib.parse import parse_qs, urlsplit
 
@@ -20,6 +21,8 @@ ORIGIN = "https://" + HOST
 @pytest.fixture
 def remote(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENTUBE_VAULT", str(tmp_path / "vault"))
+    monkeypatch.setenv("OPENTUBE_AI_ENDPOINTS", "https://provider.example.org/v1")
     monkeypatch.setenv("OPENTUBE_ACCOUNTS", "1")
     monkeypatch.setenv("OPENTUBE_SIGNUP", "invite")
     monkeypatch.setattr(main, "public_host", HOST)
@@ -28,6 +31,7 @@ def remote(tmp_path, monkeypatch):
     app.state.api = main
     app.middleware("http")(main.prevent_cross_origin)
     app.include_router(accounts.router)
+    app.include_router(main.studio.router)
     remote_mcp.install(app, HOST)
 
     def user(email):
@@ -52,7 +56,8 @@ def remote(tmp_path, monkeypatch):
         "http://localhost:1455/callback",
     ],
 )
-def test_connection(remote, redirect):
+@pytest.mark.parametrize("write", [False, True])
+def test_connection(remote, redirect, write):
     owner, other = remote
     c = TestClient(owner.app, base_url=ORIGIN)
     assert owner.get("/mcp").status_code == 401
@@ -92,12 +97,23 @@ def test_connection(remote, redirect):
         state="test",
         resource=ORIGIN + "/mcp",
     )
+    limited = not write and "claude" in redirect
+    if limited:
+        params["scope"] = "opentube.read"
     response = c.get(meta["authorization_endpoint"], params=params, follow_redirects=False)
     assert "#mcp=" in response.headers.get("location", ""), response.text
     consent = "/api/v1/mcp/consent/" + response.headers["location"].split("#mcp=")[1]
     assert c.get(consent).status_code == 401
     assert owner.get(consent).json()["name"] == "Test"
-    decision = dict(allow=True, account="first@example.org")
+    assert owner.get(consent).json()["canWrite"] == (not limited)
+    decision = dict(allow=True, account="first@example.org", write=write)
+    if limited:
+        assert (
+            owner.post(
+                consent, json=dict(decision, write=True), headers={"Origin": ORIGIN}
+            ).status_code
+            == 403
+        )
     headers = {"Origin": ORIGIN}
     assert other.post(consent, json=decision, headers=headers).status_code == 403
     assert owner.post(consent, json=decision).status_code == 403
@@ -141,9 +157,24 @@ def test_connection(remote, redirect):
     )
     assert "result" in init.json(), init.text
     tools = rpc("tools/list", {}).json()["result"]["tools"]
-    assert len(tools) == 23
-    assert all(t["annotations"]["readOnlyHint"] for t in tools)
-    assert not any(t["name"] == "track_channel" for t in tools)
+    names = {t["name"] for t in tools}
+    if write:
+        assert {
+            "delete_automation",
+            "track_channel",
+            "create_watchlist",
+            "save_video",
+            "ask_assistant",
+            "scan_channel",
+            "manage_invitation",
+            "configure_connection",
+        } <= names
+        assert "opentube.write" in data["scope"]
+    else:
+        assert len(tools) == 23
+        assert all(t["annotations"]["readOnlyHint"] for t in tools)
+        assert "track_channel" not in names
+        assert data["scope"] == "opentube.read"
     from packages import tenancy
 
     with accounts.registry() as db:
@@ -173,13 +204,68 @@ def test_connection(remote, redirect):
             ):
                 async with ClientSession(read, write) as session:
                     await session.initialize()
-                    assert len((await session.list_tools()).tools) == 23
+                    assert len((await session.list_tools()).tools) == len(tools)
                     result = await session.call_tool("search_channels", {})
                     assert not result.isError and "Atlas Films" in str(result.content)
 
     asyncio.run(asyncio.wait_for(check_sdk(), timeout=10))
     path = "/api/v1/mcp/grants"
     grant = owner.get(path).json()["clients"][0]
+    assert grant["write"] is write
+
+    def use(name, /, **kwargs):
+        result = rpc("tools/call", dict(name=name, arguments=kwargs)).json()["result"]
+        assert not result.get("isError"), result
+        return result.get("structuredContent") or json.loads(result["content"][0]["text"])
+
+    if write:
+        assert use("scan_channel", query="@example")["job_id"]
+        group = use("create_watchlist", name="Channels")
+        assert use("edit_watchlist", group_id=group["id"], channel_ids=["demo"])["ok"]
+        assert use("save_video", video_id="sample2", label="My picks")["ok"]
+        assert other.get("/api/v1/watchlists").json() == []
+        assert use("workspace_overview")["notifications"]["unread"] == 0
+        proposal = use("delete_item", kind="watchlist", item_id=str(group["id"]))
+        assert owner.get("/api/v1/watchlists").json()
+        assert not other.get("/api/v1/approvals").json()
+        approval = "/api/v1/approvals/" + proposal["id"] + "?accept=true"
+        owner.post(approval).raise_for_status()
+        assert owner.get("/api/v1/watchlists").json() == []
+        assert use("mcp_connections")["clients"][0]["write"]
+        assert use("analyze_comments", comments=["Neden böyle?"])["counts"]["question"] == 1
+        proposal = use(
+            "configure_connection",
+            kind="ai",
+            settings={
+                "model": "demo",
+                "engine": "openai",
+                "endpoint": "https://provider.example.org/v1",
+            },
+        )
+        approval = "/api/v1/approvals/" + proposal["id"] + "?accept=true"
+        assert not use("connection_settings", kind="ai")["hasSecret"]
+        owner.post(approval, json={"secret": "private-fixture"}).raise_for_status()
+        cfg = use("connection_settings", kind="ai")
+        assert cfg["hasSecret"] and "private-fixture" not in str(cfg)
+        proposal = use("manage_invitation", action="create")
+        assert "code" not in proposal
+        assert (
+            "code" in owner.post("/api/v1/approvals/" + proposal["id"] + "?accept=true").json()
+        )
+        proposal = use("track_channel", channel_id="demo", follow=False)
+        pending = owner.get("/api/v1/approvals").json()[0]
+        assert json.loads(pending["payload"])["_grant"] == grant["id"]
+        downgrade = path + "/" + grant["id"] + "/write"
+        assert other.delete(downgrade).status_code == 404
+        owner.delete(downgrade).raise_for_status()
+        assert (
+            owner.post("/api/v1/approvals/" + proposal["id"] + "?accept=true").status_code
+            == 409
+        )
+        assert len(rpc("tools/list", {}).json()["result"]["tools"]) == 23
+    assert rpc("tools/call", dict(name="create_watchlist", arguments={"name": "No"})).json()[
+        "result"
+    ]["isError"]
     assert not other.get(path).json()["clients"]
     assert other.delete(path + "/" + grant["id"]).status_code == 404
     assert owner.delete(path + "/" + grant["id"]).is_success

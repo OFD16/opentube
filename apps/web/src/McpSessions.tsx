@@ -22,6 +22,7 @@ type Grant = {
   origin: string;
   created: number;
   seen: number | null;
+  write: boolean;
 };
 type Overview = {
   supported: boolean;
@@ -40,7 +41,12 @@ export function Consent({
   ticket: string;
 }) {
   const tr = lang === "tr";
-  const [app, set] = useState<{ name: string; origin: string }>();
+  const [app, set] = useState<{
+    name: string;
+    origin: string;
+    canWrite: boolean;
+  }>();
+  const [write, edit] = useState(false);
   const [error, fail] = useState(false);
   const [busy, wait] = useState(false);
   const path = "/api/v1/mcp/consent/" + ticket;
@@ -59,7 +65,7 @@ export function Consent({
       const response = await fetch(path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ allow, account }),
+        body: JSON.stringify({ allow, account, write }),
       });
       if (!response.ok) throw Error();
       const { redirect } = await response.json();
@@ -72,7 +78,7 @@ export function Consent({
     <main className="access">
       <article style={{ overflowWrap: "anywhere" }}>
         <strong>OpenTube · MCP</strong>
-        <h1>{tr ? "Okuma izni verilsin mi?" : "Allow read access?"}</h1>
+        <h1>{tr ? "Bağlantı izinleri" : "Connection permissions"}</h1>
         {error ? (
           <p role="alert">
             {tr
@@ -94,9 +100,44 @@ export function Consent({
             <strong>{account}</strong>
             <p>
               {tr
-                ? "Bu uygulama kanallarını, videolarını, raporlarını, takip listelerini ve otomasyonlarını okuyabilir. Yorum ve altyazı gibi herkese açık verileri isteyebilir. Değişiklik yapamaz. Erişimi Ayarlar → MCP bağlantıları bölümünden kaldırabilirsin."
-                : "This app can read channels, videos, reports, watchlists and automations, and request public comments and captions. It cannot make changes. Revoke access in Settings → MCP connections."}
+                ? "Bu uygulama kanallarını, videolarını, raporlarını, takip listelerini ve otomasyonlarını okuyabilir. Yorum ve altyazı gibi herkese açık verileri isteyebilir. Erişimi Ayarlar → MCP bağlantıları bölümünden kaldırabilirsin."
+                : "This app can read channels, videos, reports, watchlists and automations, and request public comments and captions. Revoke access in Settings → MCP connections."}
             </p>
+            {app.canWrite ? (
+              <>
+                <label
+                  style={{ display: "flex", alignItems: "center", gap: 10 }}
+                >
+                  <input
+                    type="checkbox"
+                    disabled={busy}
+                    checked={write}
+                    style={{ width: 18, height: 18 }}
+                    onChange={(e) => edit(e.target.checked)}
+                  />
+                  {tr ? "Düzenleme izni ver" : "Allow editing"}
+                </label>
+                {write ? (
+                  <p>
+                    {tr
+                      ? "İstemci tarama başlatabilir, CSV içe aktarabilir, grupları ve koleksiyonları düzenleyebilir, bildirimleri okundu yapabilir, sohbetleri ve dosyaları okuyabilir. Kayıtlı yapay zekâ hizmetlerini kullanabilir ve ücret oluşabilir. Silme, otomasyon, e-posta, davet, yedek ve bağlantı ayarları için ayrıca panelde onay gerekir."
+                      : "The client can scan, import CSV, edit groups and collections, mark alerts read, read chats and files, and use saved AI services which may incur charges. Deletion, automation changes, mail, invitations, backup and connection settings need separate dashboard approval."}
+                  </p>
+                ) : (
+                  <p>
+                    {tr
+                      ? "Şu anda yalnızca okuma izni veriyorsun."
+                      : "Only read access is selected."}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p>
+                {tr
+                  ? "Bu istemci yalnızca okuma izni istedi."
+                  : "This client requested only read access."}
+              </p>
+            )}
             <div className="controls">
               <button
                 className="outline"
@@ -110,7 +151,13 @@ export function Consent({
                 disabled={busy}
                 onClick={() => decide(true)}
               >
-                {tr ? "Okuma izni ver" : "Allow read access"}
+                {write
+                  ? tr
+                    ? "Okuma ve düzenlemeye izin ver"
+                    : "Allow reading and editing"
+                  : tr
+                    ? "Okuma izni ver"
+                    : "Allow read access"}
               </button>
             </div>
           </>
@@ -244,8 +291,8 @@ export function McpSessions({ lang }: { lang: Lang }) {
         <>
           <p>
             {tr
-              ? "Gemini, Claude, ChatGPT veya başka bir Streamable HTTP istemcisine bu adresi ekle. OpenTube hesabınla okuma izni ver."
-              : "Add this address in Gemini, Claude, ChatGPT or another Streamable HTTP client. Grant read access with your OpenTube account."}
+              ? "Gemini, Claude, ChatGPT veya başka bir Streamable HTTP istemcisine bu adresi ekle. Girişte okuma veya düzenleme iznini seç. Eski bağlantılarda düzenleme için yeniden bağlan."
+              : "Add this address in Gemini, Claude, ChatGPT or another Streamable HTTP client. Choose read or edit access when signing in. Reconnect old clients for edit access."}
           </p>
           <div className="controls">
             <input
@@ -288,11 +335,44 @@ export function McpSessions({ lang }: { lang: Lang }) {
                 · <bdi>{client.origin}</bdi>
                 <br />
                 <small>
-                  {tr ? "Salt okunur" : "Read only"} ·{" "}
-                  {client.seen ? t("mcpLast") : t("mcpStarted")} ·{" "}
+                  {client.write
+                    ? tr
+                      ? "Okuma ve düzenleme"
+                      : "Read and edit"
+                    : tr
+                      ? "Salt okunur"
+                      : "Read only"}{" "}
+                  · {client.seen ? t("mcpLast") : t("mcpStarted")} ·{" "}
                   {date(client.seen || client.created)}
                 </small>
               </div>
+              {client.write && (
+                <button
+                  className="outline"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (
+                      !confirm(
+                        tr
+                          ? "Düzenleme izni kaldırılsın mı?"
+                          : "Remove edit access?",
+                      )
+                    )
+                      return;
+                    try {
+                      await call(
+                        "mcp/grants/" + client.id + "/write",
+                        "DELETE",
+                      );
+                      await refresh();
+                    } catch {
+                      fail(true);
+                    }
+                  }}
+                >
+                  {tr ? "Salt okunur yap" : "Make read only"}
+                </button>
+              )}
               <button
                 className="outline"
                 disabled={busy}

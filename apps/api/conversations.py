@@ -76,7 +76,7 @@ def catalog():
     # Import lazily because the stdio entry point also imports the API.
     from apps.mcp_server import build
 
-    server = build(True, allow_delete=True, allow_delivery=True)
+    server = build(True, allow_delete=True, allow_delivery=True, panel=False)
     names = {}
     for tool in asyncio.run(server.list_tools()):
         schema = tool.inputSchema
@@ -261,8 +261,9 @@ Cite relevant comment numbers, timestamps and video titles. Distinguish samples,
 Never claim you changed anything. Changes require separate dashboard approval. Never request secrets."""
     mode = "hosted accounts" if tenancy.hosted() else "single-user Community"
     remote = (
-        f"Remote read-only MCP URL: https://{api.public_host}/mcp. Use Streamable HTTP, OAuth and user approval. Manage grants in Settings."
-        if api.public_host else "No public MCP URL is configured on this installation."
+        f"Remote MCP URL: https://{api.public_host}/mcp. Use Streamable HTTP, OAuth and user approval. Choose read or edit at consent. Reconnect old read-only clients for editing. Review sensitive proposals and manage grants in Settings."
+        if api.public_host
+        else "No public MCP URL is configured on this installation."
     )
     instruction += f"""
 Use Markdown for answers, including the reply field. Use fenced code with a language tag for commands, JSON and code.

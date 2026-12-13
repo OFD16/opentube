@@ -87,7 +87,7 @@ The directory is mounted read-only. Use Media analysis and enable transcription 
 
 ## Remote MCP
 
-Hosted accounts with HTTPS and OPENTUBE_PUBLIC_HOST expose a read-only Streamable HTTP endpoint at `https://your-host/mcp`. Copy the URL in Settings → MCP connections, sign in through the client and approve access. See the [connection guide](docs/GUIDE.md#mcp) for Gemini, Claude, ChatGPT and Codex.
+Hosted accounts with HTTPS and OPENTUBE_PUBLIC_HOST expose a Streamable HTTP endpoint with read access by default and optional editor access at `https://your-host/mcp`. Copy the URL in Settings → MCP connections, sign in through the client and approve access. See the [connection guide](docs/GUIDE.md#mcp) for Gemini, Claude, ChatGPT and Codex.
 
 ## Using the app
 

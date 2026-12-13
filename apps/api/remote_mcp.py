@@ -33,6 +33,8 @@ from apps.api.accounts import digest, registry
 from packages import tenancy
 
 SCOPE = "opentube.read"
+WRITE = "opentube.write"
+SCOPES = [SCOPE, WRITE]
 TTL = 3600
 MONTH = 30 * 86400
 
@@ -54,6 +56,8 @@ def store():
           id TEXT PRIMARY KEY,client TEXT REFERENCES mcp_clients ON DELETE CASCADE,
           owner TEXT REFERENCES accounts ON DELETE CASCADE,callback TEXT,resource TEXT,
           access TEXT UNIQUE,refresh TEXT UNIQUE,expires INTEGER,until INTEGER,created INTEGER,seen INTEGER);
+        CREATE TABLE IF NOT EXISTS mcp_edit(
+          grant_id TEXT PRIMARY KEY REFERENCES mcp_grants(id) ON DELETE CASCADE);
         CREATE INDEX IF NOT EXISTS mcp_grants_owner ON mcp_grants(owner);
         """)
         yield db
@@ -121,7 +125,9 @@ class Provider:
             r"[A-Za-z0-9_-]{43}", params.code_challenge
         ):
             raise AuthorizeError("invalid_request")
-        if params.scopes and SCOPE not in params.scopes:
+        if params.scopes is None:
+            params.scopes = (client.scope or SCOPE).split()
+        if SCOPE not in params.scopes:
             raise AuthorizeError("invalid_scope")
         key = secrets.token_urlsafe(32)
         with store() as db:
@@ -147,7 +153,7 @@ class Provider:
                 client_id=row["client"],
                 subject=row["owner"],
                 expires_at=row["expires"],
-                scopes=[SCOPE],
+                scopes=params.scopes or [SCOPE],
                 resource=self.resource,
                 code_challenge=params.code_challenge,
                 redirect_uri=params.redirect_uri,
@@ -174,22 +180,26 @@ class Provider:
                     now(),
                 ),
             )
-            return self.rotate(db, key)
+            return self.rotate(db, key, authorization_code.scopes)
 
-    def rotate(self, db, key):
+    def rotate(self, db, key, scopes):
+        if WRITE in scopes:
+            db.execute("INSERT OR IGNORE INTO mcp_edit VALUES(?)", (key,))
+        else:
+            db.execute("DELETE FROM mcp_edit WHERE grant_id=?", (key,))
         access, refresh = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
         db.execute(
             "UPDATE mcp_grants SET access=?,refresh=?,expires=?,until=? WHERE id=?",
             (digest(access), digest(refresh), now() + TTL, now() + MONTH, key),
         )
         return OAuthToken(
-            access_token=access, refresh_token=refresh, expires_in=TTL, scope=SCOPE
+            access_token=access, refresh_token=refresh, expires_in=TTL, scope=" ".join(scopes)
         )
 
     async def load_refresh_token(self, client, refresh_token):
         with store() as db:
             row = db.execute(
-                "SELECT * FROM mcp_grants WHERE refresh=? AND client=? AND resource=? AND until>?",
+                "SELECT *, grant_id IS NOT NULL AS editable FROM mcp_grants LEFT JOIN mcp_edit ON id=grant_id WHERE refresh=? AND client=? AND resource=? AND until>?",
                 (digest(refresh_token), client.client_id, self.resource, now()),
             ).fetchone()
         if row:
@@ -197,7 +207,7 @@ class Provider:
                 token=refresh_token,
                 client_id=row["client"],
                 subject=row["owner"],
-                scopes=[SCOPE],
+                scopes=SCOPES if row["editable"] else [SCOPE],
                 expires_at=row["until"],
                 resource=self.resource,
             )
@@ -211,20 +221,28 @@ class Provider:
             ).fetchone()
             if not row:
                 raise TokenError("invalid_grant")
-            return self.rotate(db, row[0])
+            if SCOPE not in scopes or (
+                WRITE in scopes
+                and not db.execute(
+                    "SELECT 1 FROM mcp_edit WHERE grant_id=?", (row[0],)
+                ).fetchone()
+            ):
+                raise TokenError("invalid_scope")
+            return self.rotate(db, row[0], scopes)
 
     async def load_access_token(self, token):
         with store() as db:
             row = db.execute(
-                "SELECT * FROM mcp_grants WHERE access=? AND resource=? AND expires>?",
+                "SELECT *, grant_id IS NOT NULL AS editable FROM mcp_grants LEFT JOIN mcp_edit ON id=grant_id WHERE access=? AND resource=? AND expires>?",
                 (digest(token), self.resource, now()),
             ).fetchone()
         if row:
             return AccessToken(
+                claims={"grant_id": row["id"]},
                 token=token,
                 client_id=row["client"],
                 subject=row["owner"],
-                scopes=[SCOPE],
+                scopes=SCOPES if row["editable"] else [SCOPE],
                 expires_at=row["expires"],
                 resource=self.resource,
             )
@@ -240,6 +258,7 @@ class Provider:
 
 class Decision(BaseModel):
     allow: bool
+    write: bool = False
     account: str
 
 
@@ -262,11 +281,11 @@ def describe(metadata, callback):
     }
 
 
-@lru_cache(maxsize=1)
-def read_server():
+@lru_cache(maxsize=2)
+def server_for(write: bool):
     from apps.mcp_server import build
 
-    return build()._mcp_server
+    return build(write, allow_delete=write, allow_delivery=write)._mcp_server
 
 
 class Remote:
@@ -290,7 +309,7 @@ class Remote:
                 {"error": "unauthorized"},
                 401,
                 headers={
-                    "WWW-Authenticate": f'Bearer resource_metadata="{metadata}", scope="{SCOPE}"',
+                    "WWW-Authenticate": f'Bearer resource_metadata="{metadata}", scope="{SCOPE} {WRITE}"',
                     "Cache-Control": "no-store",
                 },
             )
@@ -301,13 +320,15 @@ class Remote:
             )
         with store() as db:
             db.execute("UPDATE mcp_grants SET seen=? WHERE access=?", (now(), digest(value)))
-        with tenancy.workspace(token.subject):
+        from apps.api.mcp_panel import editor_context
+
+        with tenancy.workspace(token.subject), editor_context(token.claims["grant_id"]):
             manager = StreamableHTTPSessionManager(
-                read_server(),
+                server_for(WRITE in token.scopes),
                 stateless=True,
                 json_response=True,
                 security_settings=self.security,
-                max_request_body_size=262144,
+                max_request_body_size=56 * 1024 * 1024 if WRITE in token.scopes else 262144,
             )
             async with manager.run():
                 await manager.handle_request(scope, receive, send)
@@ -361,7 +382,7 @@ def install(app, host):
         provider,
         issuer,
         client_registration_options=ClientRegistrationOptions(
-            enabled=True, valid_scopes=[SCOPE], default_scopes=[SCOPE]
+            enabled=True, valid_scopes=SCOPES, default_scopes=SCOPES
         ),
         revocation_options=RevocationOptions(enabled=True),
     )
@@ -372,7 +393,7 @@ def install(app, host):
             )
     app.router.routes.extend(routes)
     resources = create_protected_resource_routes(
-        AnyHttpUrl(provider.resource), [issuer], [SCOPE], "OpenTube"
+        AnyHttpUrl(provider.resource), [issuer], SCOPES, "OpenTube"
     )
     app.router.routes.extend(resources)
     app.router.routes.append(
@@ -388,7 +409,10 @@ def install(app, host):
     def info(key: str):
         with store() as db:
             row, params = pending(db, key)
-            return describe(row["metadata"], params.redirect_uri)
+            return dict(
+                describe(row["metadata"], params.redirect_uri),
+                canWrite=WRITE in (params.scopes or []),
+            )
 
     @app.post("/api/v1/mcp/consent/{key}")
     def consent(key: str, decision: Decision, request: Request):
@@ -403,10 +427,13 @@ def install(app, host):
             ).fetchone():
                 raise HTTPException(403, "account")
             if decision.allow:
+                if decision.write and WRITE not in (params.scopes or []):
+                    raise HTTPException(403, "invalid_scope")
+                params.scopes = SCOPES if decision.write else [SCOPE]
                 code = secrets.token_urlsafe(32)
                 db.execute(
-                    "UPDATE mcp_requests SET code=?,owner=?,expires=? WHERE id=?",
-                    (digest(code), owner, now() + 90, row["id"]),
+                    "UPDATE mcp_requests SET code=?,owner=?,expires=?,params=? WHERE id=?",
+                    (digest(code), owner, now() + 90, params.model_dump_json(), row["id"]),
                 )
                 output = {"code": code}
             else:
@@ -419,31 +446,49 @@ def install(app, host):
             }
 
     @app.get("/api/v1/mcp/grants")
-    def grants():
-        with store() as db:
-            rows = db.execute(
-                """SELECT g.id,g.created,g.seen,g.callback,c.metadata FROM mcp_grants g
-              JOIN mcp_clients c ON g.client=c.id WHERE g.owner=? AND g.resource=? AND g.until>? ORDER BY g.created DESC""",
-                (tenancy.current.get(), provider.resource, now()),
-            )
-            return {
-                "url": provider.resource,
-                "clients": [
-                    dict(
-                        id=r["id"],
-                        created=r["created"],
-                        seen=r["seen"],
-                        **describe(r["metadata"], r["callback"]),
-                    )
-                    for r in rows
-                ],
-            }
+    def connections():
+        return grants(provider.resource)
 
-    @app.delete("/api/v1/mcp/grants/{key}")
-    def revoke(key: str):
-        with store() as db:
-            if not db.execute(
-                "DELETE FROM mcp_grants WHERE owner=? AND id=?", (tenancy.current.get(), key)
-            ).rowcount:
-                raise HTTPException(404, "missing")
-            return {"ok": True}
+    app.add_api_route("/api/v1/mcp/grants/{key}/write", downgrade, methods=["DELETE"])
+    app.add_api_route("/api/v1/mcp/grants/{key}", revoke, methods=["DELETE"])
+
+
+def grants(resource):
+    with store() as db:
+        rows = db.execute(
+            """SELECT g.id,g.created,g.seen,g.callback,c.metadata,grant_id IS NOT NULL AS editable FROM mcp_grants g LEFT JOIN mcp_edit ON grant_id=g.id
+          JOIN mcp_clients c ON g.client=c.id WHERE g.owner=? AND g.resource=? AND g.until>? ORDER BY g.created DESC""",
+            (tenancy.current.get(), resource, now()),
+        )
+        return {
+            "url": resource,
+            "clients": [
+                dict(
+                    id=r["id"],
+                    write=bool(r["editable"]),
+                    created=r["created"],
+                    seen=r["seen"],
+                    **describe(r["metadata"], r["callback"]),
+                )
+                for r in rows
+            ],
+        }
+
+
+def downgrade(key: str):
+    with store() as db:
+        if not db.execute(
+            "DELETE FROM mcp_edit WHERE grant_id=? AND grant_id IN (SELECT id FROM mcp_grants WHERE owner=?)",
+            (key, tenancy.current.get()),
+        ).rowcount:
+            raise HTTPException(404, "missing")
+        return {"ok": True}
+
+
+def revoke(key: str):
+    with store() as db:
+        if not db.execute(
+            "DELETE FROM mcp_grants WHERE owner=? AND id=?", (tenancy.current.get(), key)
+        ).rowcount:
+            raise HTTPException(404, "missing")
+        return {"ok": True}

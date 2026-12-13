@@ -13,7 +13,7 @@ from apps.api import main, studio
 from packages import connect, insights, mcp_activity, workflow
 
 
-def build(write=False, *, allow_delete=False, allow_delivery=False):
+def build(write=False, *, allow_delete=False, allow_delivery=False, panel=True):
     server = FastMCP(
         "OpenTube", stateless_http=False, json_response=True, session_idle_timeout=300
     )
@@ -271,8 +271,11 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
         return insights.channel_summary(main.videos(channel_id))
 
     if write:
+        from apps.api import mcp_panel
 
         def propose(action, payload):
+            if source := mcp_panel.grant.get():
+                payload = {**payload, "_grant": source}
             key = secrets.token_hex(16)
             with main.database() as db:
                 db.execute(
@@ -351,6 +354,9 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             rule.recipient = ""
             workflow.upcoming(rule, int(time.time()))
             return propose("create", rule.model_dump())
+
+        if panel:
+            mcp_panel.register(server, main, propose, allow_delete, allow_delivery)
 
     scopes = ["read"]
     if write:

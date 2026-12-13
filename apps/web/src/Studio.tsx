@@ -1713,11 +1713,52 @@ function ReportPreview({ payload }: { payload: string }) {
     </>
   );
 }
+const panelActions: Record<string, [string, string]> = {
+  configure: ["Bağlantı ayarlarını kaydet", "Save connection settings"],
+  backup: ["Yedeği bu tarayıcıya indir", "Download backup in this browser"],
+  delete_item: ["Öğeyi sil", "Delete item"],
+  invitation: ["Davet işlemini onayla", "Review invitation changes"],
+  test_email: ["Test e-postası gönder", "Send a test email"],
+  retry_delivery: ["E-postayı yeniden gönder", "Retry email delivery"],
+  clear_sessions: ["Bağlantı geçmişini sil", "Clear connection history"],
+  restrict_connection: [
+    "Bağlantı yetkisini kısıtla",
+    "Restrict connection access",
+  ],
+};
 function Approvals({ lang }: { lang: Lang }) {
   const { task, status, t } = useTask(lang);
   const [rows, set] = useState<
     { token: string; action: string; payload: string }[]
   >([]);
+  const [link, setLink] = useState("");
+  async function decide(
+    row: { token: string; action: string; payload: string },
+    accept: boolean,
+  ) {
+    const url = "approvals/" + row.token + "?accept=" + accept;
+    const data = JSON.parse(row.payload);
+    if (accept && row.action === "panel" && data.operation === "backup") {
+      const response = await fetch("/api/v1/" + url, { method: "POST" });
+      if (!response.ok) throw Error("connection");
+      const a = document.createElement("a");
+      a.download = "opentube.db";
+      a.href = URL.createObjectURL(await response.blob());
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } else {
+      const input = document.getElementById(
+        "credential-" + row.token,
+      ) as HTMLInputElement | null;
+      const result = await call(
+        url,
+        "POST",
+        accept && input ? { secret: input.value } : undefined,
+      );
+      if (result.code) setLink(location.origin + "/app/#invite=" + result.code);
+    }
+    await load();
+  }
   async function load() {
     set(await call("approvals"));
   }
@@ -1729,27 +1770,66 @@ function Approvals({ lang }: { lang: Lang }) {
   return (
     <>
       {status}
+      {link && (
+        <article>
+          <strong>
+            {lang === "tr" ? "Davet bağlantısı" : "Invitation link"}
+          </strong>
+          <div className="controls">
+            <input readOnly value={link} onFocus={(e) => e.target.select()} />
+            <button
+              className="outline"
+              onClick={() => navigator.clipboard.writeText(link)}
+            >
+              {lang === "tr" ? "Kopyala" : "Copy"}
+            </button>
+            <button onClick={() => setLink("")}>
+              {lang === "tr" ? "Gizle" : "Hide"}
+            </button>
+          </div>
+        </article>
+      )}
       {rows.map((r) => (
         <article key={r.token}>
-          <h2>MCP · {t(r.action)}</h2>
+          <h2>
+            MCP ·{" "}
+            {r.action === "panel"
+              ? (panelActions[JSON.parse(r.payload).operation]?.[
+                  lang === "tr" ? 0 : 1
+                ] ?? JSON.parse(r.payload).operation)
+              : t(r.action)}
+          </h2>
           {r.action === "send_report" ? (
             <ReportPreview payload={r.payload} />
           ) : (
-            <p>{r.payload}</p>
+            <>
+              <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                {JSON.stringify(
+                  JSON.parse(r.payload),
+                  (key, value) => (key === "_grant" ? undefined : value),
+                  2,
+                )}
+              </pre>
+              {r.action === "panel" &&
+                JSON.parse(r.payload).operation === "configure" && (
+                  <label>
+                    {lang === "tr"
+                      ? "Yukarıdaki sunucu adresini doğrula. Yalnızca bu sunucuya ait parola veya API anahtarını gir."
+                      : "Verify the server address above. Enter only a password or API key for that server."}
+                    <input
+                      id={"credential-" + r.token}
+                      type="password"
+                      autoComplete="new-password"
+                    />
+                  </label>
+                )}
+            </>
           )}
           <div className="controls">
             {[true, false].map((yes) => (
               <button
                 key={String(yes)}
-                onClick={() =>
-                  task(async () => {
-                    await call(
-                      "approvals/" + r.token + "?accept=" + yes,
-                      "POST",
-                    );
-                    await load();
-                  })
-                }
+                onClick={() => task(() => decide(r, yes))}
               >
                 {t(
                   yes
