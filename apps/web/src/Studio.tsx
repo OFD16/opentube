@@ -1,3 +1,4 @@
+import { McpSessions } from "./McpSessions";
 import { Profiles } from "./Providers";
 import { ChatView, useAssistant, useScreen } from "./Assistant";
 import { MediaSources } from "./MediaSources";
@@ -1530,6 +1531,7 @@ export function Studio(props: Props) {
   else
     screen = (
       <>
+        <McpSessions lang={lang} />
         <Approvals lang={lang} />
         <Profiles lang={lang} />
         <MailSettings lang={lang} />

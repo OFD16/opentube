@@ -1525,3 +1525,127 @@ main {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.mcpSessions {
+  font-size: 13px;
+}
+.mcpTop,
+.mcpEmpty,
+.mcpSessions summary,
+.mcpClient strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mcpTop {
+  flex-wrap: wrap;
+}
+.mcpTop h2 {
+  margin: 0;
+}
+.mcpTop > svg,
+.mcpEmpty > svg {
+  color: var(--accent);
+  flex: none;
+}
+.mcpTop button {
+  margin-left: auto;
+  padding: 8px;
+}
+.mcpTop button svg {
+  width: 16px;
+  height: 16px;
+}
+.mcpCount {
+  background: var(--mint);
+  color: var(--green);
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 16px;
+  font-size: 12px;
+}
+.mcpEmpty {
+  padding: 14px;
+  background: var(--bg);
+  border-radius: 12px;
+  margin-top: 12px;
+}
+.mcpSessions small,
+.mcpSession span {
+  display: block;
+  line-height: 1.6;
+}
+.mcpSessions small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.mcpSessions summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 14px 0;
+  color: var(--accent);
+}
+.mcpSessions summary::after {
+  content: "+";
+}
+.mcpSessions details[open] summary::after {
+  content: "−";
+}
+.mcpSessions details button {
+  margin-bottom: 10px;
+}
+.mcpPast {
+  max-height: 330px;
+  overflow: auto;
+  margin-bottom: 10px;
+}
+.mcpSession {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr minmax(205px, 1.35fr);
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  margin-top: 10px;
+}
+.mcpSession > div {
+  min-width: 0;
+}
+.mcpClient i {
+  width: 9px;
+  height: 9px;
+  background: var(--dim);
+  border-radius: 50%;
+  flex: none;
+}
+.mcpClient .online {
+  background: var(--green);
+  box-shadow: 0 0 0 4px var(--mint);
+}
+.mcpClient {
+  padding-left: 5px;
+}
+.mcpSession code {
+  font-size: 12px;
+  color: var(--accent);
+}
+@media (max-width: 950px) {
+  .mcpSession {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .mcpSession {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .mcpTop {
+    gap: 6px;
+  }
+  .mcpTop h2 {
+    font-size: 15px;
+  }
+  .mcpCount {
+    padding: 4px 6px;
+  }
+}

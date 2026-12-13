@@ -1,4 +1,43 @@
 export const text = {
+  mcpConnections: ["MCP bağlantıları", "MCP connections"],
+  mcpActive: ["aktif", "active"],
+  mcpAccess: ["İzinler", "Permissions"],
+  mcpTool: ["Son araç ve çağrı sayısı", "Last tool and call count"],
+  mcpStarted: ["Başlangıç", "Started"],
+  mcpLast: ["Son etkinlik", "Last activity"],
+  mcpEnded: ["Bitiş", "Ended"],
+  mcpRefresh: ["Bağlantıları yenile", "Refresh connections"],
+  mcpEmpty: ["Bağlı MCP istemcisi yok", "No connected MCP clients"],
+  mcpHelp: [
+    "Codex veya başka bir istemci bu çalışma alanına bağlandığında burada görünür.",
+    "Codex or another client will appear here when it connects to this workspace.",
+  ],
+  mcpPast: ["Bağlantı geçmişi", "Connection history"],
+  mcpConfirm: [
+    "Kapanmış MCP oturumlarının geçmişi silinsin mi? Açık bağlantılar etkilenmez.",
+    "Clear closed MCP sessions? Active sessions are unaffected.",
+  ],
+  mcpRetention: [
+    "Son 7 günden en fazla 100 kapanmış oturum saklanır. Araç parametreleri kaydedilmez.",
+    "Up to 100 closed sessions are kept for seven days. Tool arguments are not logged.",
+  ],
+  mcpNotice: [
+    "5 saniyede bir yenilenir. Ad ve sürümü istemci bildirir. Uygulama içi sohbet bu listede yer almaz.",
+    "Refreshes every 5 seconds. Clients report their names and versions. In-app chat is excluded.",
+  ],
+  mcpCommunity: [
+    "Harici MCP bağlantıları yalnızca tek kullanıcılı Community sürümünde kullanılabilir.",
+    "External MCP connections are available only in the single-user Community edition.",
+  ],
+  mcpError: [
+    "Bağlantı listesi alınamadı. Tekrar dene.",
+    "Could not load connections. Try again.",
+  ],
+  scope_read: ["Okuma", "Read"],
+  scope_write: ["Onaylı değişiklik", "Approved changes"],
+  scope_delete: ["Onaylı silme", "Approved deletion"],
+  scope_delivery: ["Onaylı gönderim", "Approved delivery"],
+
   disabledProfile: ["Devre dışı", "Disabled"],
   customProvider: ["Özel sağlayıcı", "Custom provider"],
   profileLabel: ["Profil adı (isteğe bağlı)", "Profile name (optional)"],

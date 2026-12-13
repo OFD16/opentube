@@ -115,3 +115,11 @@ For [VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configurat
 For a same-host [Open WebUI](https://docs.openwebui.com/faq/) installation supporting Streamable HTTP and bearer authentication, use the local HTTP endpoint above and configure the token privately. A container has its own loopback network. Avoid exposing this endpoint publicly. Browser-hosted chat services have not been tested.
 
 To verify a connection, follow Atlas Films in the dashboard. Request search_channels, then generate_report with channel_id set to demo. The synthetic dataset contains 18 videos. A successful tool listing alone does not establish end-to-end model behavior.
+
+### Connected MCP clients
+
+Open Settings → MCP connections on the Community dashboard to see active external sessions, the last tool requested, call count and configured permission scopes. The panel refreshes every five seconds. Registered clients appear only after completing the MCP handshake in the same workspace. The built-in assistant calls tools directly and does not create an external connection. For the default Docker container on port 3001, launch stdio with `docker exec -i opentube-opentube-1 /app/.venv/bin/python -m apps.mcp_server`.
+
+Streamable HTTP uses sessions. Initialize first, return the Mcp-Session-Id header on subsequent requests and send DELETE to end the session. Idle HTTP sessions expire after five minutes. An abruptly stopped MCP process can remain listed for up to 45 seconds plus the refresh interval.
+
+Names and versions are reported by clients and do not verify identity. The local mcp-activity.db stores session metadata, without bearer tokens, raw session headers, tool arguments or results. It is separate from workspace exports. On activity or refresh, the server retains the latest 100 closed sessions within seven days. Clear history removes closed records only.

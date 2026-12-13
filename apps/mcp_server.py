@@ -9,11 +9,13 @@ import time
 from mcp.server.fastmcp import FastMCP
 
 from apps.api import main, studio
-from packages import connect, insights, workflow
+from packages import connect, insights, mcp_activity, workflow
 
 
 def build(write=False, *, allow_delete=False, allow_delivery=False):
-    server = FastMCP("OpenTube", stateless_http=True, json_response=True)
+    server = FastMCP(
+        "OpenTube", stateless_http=False, json_response=True, session_idle_timeout=300
+    )
 
     @server.tool()
     def search_channels(query: str = "", offset: int = 0) -> list[dict]:
@@ -334,6 +336,14 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             workflow.upcoming(rule, int(time.time()))
             return propose("create", rule.model_dump())
 
+    scopes = ["read"]
+    if write:
+        scopes.append("write")
+        if allow_delivery:
+            scopes.append("delivery")
+        if allow_delete:
+            scopes.append("delete")
+    mcp_activity.instrument(server, main.folder, ",".join(scopes))
     return server
 
 

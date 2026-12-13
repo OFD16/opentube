@@ -269,6 +269,10 @@ def test_mcp(client, tmp_path):
                 ]
                 data = await session.call_tool("detect_outliers", {"channel_id": "demo"})
                 assert "8.5" in str(data.content)
+                active = client.get("mcp/sessions").json()["sessions"][0]
+                assert active["transport"] == "stdio" and active["ended"] is None
+                assert active["tool"] == "detect_outliers" and active["calls"] == 1
+                assert active["scopes"] == "read" and active["name"]
         server = mcp_server.build(True)
         await server.call_tool("pause_automation", {"rule_id": 1})
         app = mcp_server.http(server, "x" * 40)
@@ -277,17 +281,48 @@ def test_mcp(client, tmp_path):
         ) as http:
             assert (await http.post("/mcp")).status_code == 401
             async with server.session_manager.run():
+                headers = {
+                    "Authorization": "Bearer " + "x" * 40,
+                    "Accept": "application/json, text/event-stream",
+                }
+                init = await http.post(
+                    "/mcp",
+                    headers=headers,
+                    json={
+                        "jsonrpc": "2.0",
+                        "method": "initialize",
+                        "id": 0,
+                        "params": {
+                            "protocolVersion": "2025-03-26",
+                            "capabilities": {},
+                            "clientInfo": {"name": "OpenTube test", "version": "1.2"},
+                        },
+                    },
+                )
+                init.raise_for_status()
+                headers["Mcp-Session-Id"] = init.headers["mcp-session-id"]
+                await http.post(
+                    "/mcp",
+                    headers=headers,
+                    json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+                )
                 res = await http.post(
                     "/mcp",
-                    headers={
-                        "Authorization": "Bearer " + "x" * 40,
-                        "Accept": "application/json, text/event-stream",
-                    },
+                    headers=headers,
                     json={"jsonrpc": "2.0", "method": "tools/list", "id": 1},
                 )
                 assert "list_automations" in res.text
+                client.delete("mcp/sessions/history").raise_for_status()
+                rows = client.get("mcp/sessions").json()["sessions"]
+                assert len(rows) == 1 and rows[0]["transport"] == "http"
+                assert rows[0]["name"] == "OpenTube test" and rows[0]["version"] == "1.2"
+                assert rows[0]["scopes"] == "read,write"
+                assert headers["Mcp-Session-Id"] not in str(rows)
+                assert (await http.delete("/mcp", headers=headers)).is_success
 
     asyncio.run(verify())
+    closed = client.get("mcp/sessions").json()["sessions"]
+    assert len(closed) == 1 and closed[0]["ended"]
     assert client.get("automations").json()["rules"][0]["enabled"]
     proposal = client.get("approvals").json()[0]
     assert client.post("approvals/" + proposal["token"] + "?accept=true").is_success
@@ -718,3 +753,23 @@ def test_report_approval(client, monkeypatch):
         and sent[0][-1] == "reader@example.org"
         and sent[0][2].startswith(b"%PDF")
     )
+
+
+def test_mcp_session_expiry_and_history(client, tmp_path, monkeypatch):
+    from packages import mcp_activity
+
+    clock = int(time.time())
+    with mcp_activity.database(tmp_path) as db:
+        for key, age in (("fresh", 0), ("stale", 60), ("old", 8 * 86400)):
+            stamp = clock - age
+            db.execute(
+                "INSERT INTO clients VALUES(?,?,?,?,?,?,?,?,NULL,'',0)",
+                (key, key, "1", "stdio", "read", stamp, stamp, stamp),
+            )
+    rows = client.get("mcp/sessions").json()["sessions"]
+    assert [r["name"] for r in rows] == ["fresh", "stale"]
+    assert rows[0]["ended"] is None and rows[1]["ended"] == clock - 60
+    client.delete("mcp/sessions/history").raise_for_status()
+    assert len(client.get("mcp/sessions").json()["sessions"]) == 1
+    monkeypatch.setenv("OPENTUBE_ACCOUNTS", "1")
+    assert mcp_activity.overview(tmp_path) == {"supported": False, "sessions": []}

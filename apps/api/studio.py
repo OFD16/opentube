@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from apps.api import accounts
-from packages import collectors, connect, insights, media, reports, tenancy
+from packages import collectors, connect, insights, mcp_activity, media, reports, tenancy
 from packages import workflow as wf
 
 router = APIRouter(prefix="/api/v1")
@@ -468,6 +468,16 @@ def live(body: Scan, enrich: bool = False):
         return collectors.search(body.query, enrich)
     except Exception:
         raise HTTPException(502, "unavailable") from None
+
+
+@router.get("/mcp/sessions")
+def sessions(request: Request):
+    return mcp_activity.overview(request.app.state.api.folder)
+
+
+@router.delete("/mcp/sessions/history")
+def clear_sessions(request: Request):
+    return mcp_activity.clear(request.app.state.api.folder)
 
 
 @router.get("/approvals")
