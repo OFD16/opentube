@@ -1,3 +1,4 @@
+import { Spotlight } from "./Spotlight";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -24,26 +25,15 @@ export type OverviewRow = {
   subscribers: number | null;
   captured: number;
 };
-const picks = [
-  ["Evrim Ağacı", "evrimagaci", "TR", "tr", "science"],
-  ["Marques Brownlee", "MKBHD", "US", "en", "tech"],
-  ["BBC Earth", "BBCearth", "GB", "en", "nature"],
-  ["Webtekno", "webtekno", "TR", "tr", "tech"],
-  ["Kurzgesagt", "kurzgesagt", "DE", "en", "science"],
-  ["TRT Belgesel", "trtbelgesel", "TR", "tr", "nature"],
-  ["National Geographic", "NatGeo", "US", "en", "nature"],
-  ["Computerphile", "Computerphile", "GB", "en", "tech"],
-  ["QuantumFracture", "QuantumFracture", "ES", "es", "science"],
-  ["ARTE", "arte", "FR", "fr", "nature"],
-  ["ARTEde", "ARTEde", "DE", "de", "nature"],
-  ["CienciaDeSofa", "cienciaDeSofa", "ES", "es", "science"],
-];
+import picks from "./channelPicks.json";
+import { ChannelLogo } from "./ChannelLogo";
 export function Overview({
   data,
   lang,
   add,
   show,
   demo,
+  invite,
   loading,
 }: {
   data: OverviewRow[];
@@ -51,6 +41,7 @@ export function Overview({
   add: (value: string) => void;
   show: (id: string) => void;
   demo: () => void;
+  invite?: () => void;
   loading: boolean;
 }) {
   const tr = lang === "tr",
@@ -143,9 +134,7 @@ export function Overview({
                 disabled={loading}
                 onClick={() => show(row.id)}
               >
-                <span className={"pickIcon tone" + (i % 4)}>
-                  {row.name.slice(0, 1)}
-                </span>
+                <ChannelLogo id={row.id} name={row.name} tone={i} />
                 <span className="rankName">
                   {row.name}
                   <small>
@@ -238,6 +227,7 @@ export function Overview({
           </svg>
         </div>
       )}
+      <Spotlight tr={tr} invite={invite} />
       <div className="overviewHeading">
         <h2>
           <Compass />
@@ -285,22 +275,17 @@ export function Overview({
         )}
       </div>
       <div className="pickGrid">
-        {matches.map(([name, handle, country, language, category], i) => {
+        {matches.map(([name, handle, country, language, category, cid], i) => {
           const saved = data.find(
             (row) =>
+              row.id === cid ||
               row.handle?.replace(/^@/, "").toLowerCase() ===
-              handle.toLowerCase(),
+                handle.toLowerCase(),
           );
           return (
             <article className="pick" key={handle}>
               <div className="pickTop">
-                <span className={"pickIcon tone" + (i % 4)}>
-                  {name
-                    .split(" ")
-                    .map((x) => x[0])
-                    .slice(0, 2)
-                    .join("")}
-                </span>
+                <ChannelLogo id={cid} name={name} tone={i} />
                 <div>
                   <strong>{name}</strong>
                   <small>@{handle}</small>

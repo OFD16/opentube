@@ -46,6 +46,7 @@ import "@fontsource-variable/manrope";
 import "./style.css";
 import { messages } from "./messages";
 import { Compare, summarize } from "./Compare";
+import { ChannelLogo } from "./ChannelLogo";
 import { Art } from "./Art";
 type Video = {
   format: string;
@@ -493,6 +494,7 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
             </div>
             {showOverview ? (
               <Overview
+                invite={canInvite ? () => navigate(11) : undefined}
                 lang={lang}
                 data={overview}
                 loading={loading}
@@ -577,7 +579,8 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
                         run(() => request(api + "/" + a.id + "/videos"))
                       }
                     >
-                      {a.name} {a.id === "demo" && <em>{t.demo}</em>}
+                      <ChannelLogo id={a.id} name={a.name} /> {a.name}{" "}
+                      {a.id === "demo" && <em>{t.demo}</em>}
                       <ArrowRight />
                     </button>
                     <button
@@ -630,9 +633,13 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
                     </button>
                   )}
                   <div className="profile">
-                    <div className="avatar">
-                      {c.id === "demo" ? <Mountain /> : c.name[0]}
-                    </div>
+                    {c.id === "demo" ? (
+                      <div className="avatar">
+                        <Mountain />
+                      </div>
+                    ) : (
+                      <ChannelLogo id={c.id} name={c.name} large />
+                    )}
                     <div className="identity">
                       <h1>
                         {c.name} {c.id === "demo" && <em>{t.demo}</em>}

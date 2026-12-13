@@ -1,3 +1,4 @@
+import { Spotlight } from "./Spotlight";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -362,6 +363,9 @@ function Landing() {
         </div>
       </div>
       <main>
+        <div className="wrap">
+          <Spotlight tr={!english} />
+        </div>
         <section id="tur" className="wrap tour">
           <div className="eyebrow">
             <MonitorPlay /> {english ? "PRODUCT TOUR" : "ÜRÜN TURU"}
@@ -712,8 +716,8 @@ function Guide() {
         <CopyBox text="cd /app && .venv/bin/python -m apps.api.accounts grant-invites owner@example.com" />
         <p>
           {english
-            ? "Keep the invite code private. The homepage shows the tour and /app/ opens sign-in. Restrict OPENTUBE_AI_ENDPOINTS for providers and OPENTUBE_SMTP_HOST for email. Back up data and encryption keys before updating."
-            : "Davet kodunu özel tut. Ana sayfada tanıtım, /app/ altında hesap girişi açılır. Sağlayıcılar için OPENTUBE_AI_ENDPOINTS ve e-posta için OPENTUBE_SMTP_HOST izinlerini sınırla. Güncellemeden önce verileri ve şifreleme anahtarlarını yedekle."}{" "}
+            ? "Keep the invite code private. The homepage shows the tour and /app/ opens sign-in. Use OPENTUBE_AI_ENDPOINTS for providers. For email, leave OPENTUBE_SMTP_HOST empty to allow public SMTP providers or list permitted hosts separated by commas. Back up data and encryption keys before updating."
+            : "Davet kodunu özel tut. Ana sayfada tanıtım, /app/ altında hesap girişi açılır. AI için OPENTUBE_AI_ENDPOINTS kullan. Herkese açık SMTP servisleri için OPENTUBE_SMTP_HOST boş kalabilir. Kısıtlamak istersen izin verilen alan adlarını virgülle ayır. Güncellemeden önce verileri ve şifreleme anahtarlarını yedekle."}{" "}
           <a href={repo + "/blob/main/SECURITY.md"}>
             {english ? "Read the security notes ↗" : "Güvenlik notlarını oku ↗"}
           </a>

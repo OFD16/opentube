@@ -115,3 +115,35 @@ def test_overview_uses_latest_snapshot_only(client):
         ("one", 500, 1, 1),
         ("two", None, 0, 1),
     ]
+
+
+def test_channel_avatar_cache(client, monkeypatch):
+    cid = "UC" + "a" * 22
+    raw = "https://yt3.googleusercontent.com/photo=s0"
+    assert collectors.logo_url("https://example.org/image") is None
+    assert collectors.logo_url("https://yt3.ggpht.com.evil.test/avatar") is None
+
+    class MockYoutube:
+        def __init__(self, *args):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def extract_info(self, *args, **kwargs):
+            return {
+                "channel_id": cid,
+                "channel": "Sample",
+                "thumbnails": [{"id": "avatar_uncropped", "url": raw}],
+                "entries": [{"id": "abcdefghij0", "title": "Sample"}],
+            }
+
+    monkeypatch.setattr(collectors, "YoutubeDL", MockYoutube)
+    path = main.prefix + "/" + cid + "/avatar"
+    assert client.get(path).status_code == 404
+    client.post(main.prefix + "/resolve", json={"query": "@test"}).raise_for_status()
+    response = client.get(path, follow_redirects=False)
+    assert response.headers["location"] == collectors.logo_url(raw)

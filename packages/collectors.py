@@ -1,8 +1,57 @@
 import re
 import time
+from collections import OrderedDict
+from html import unescape
+from threading import Lock
 from urllib.parse import unquote, urlsplit
 
+import httpx
 from yt_dlp import YoutubeDL
+
+_logos = OrderedDict()
+_logo_lock = Lock()
+
+
+def logo_url(url):
+    if not isinstance(url, str) or not re.fullmatch(
+        r"https://yt3\.(?:googleusercontent\.com|ggpht\.com)/[A-Za-z0-9_./-]+(?:=[A-Za-z0-9_-]+)?",
+        url,
+    ):
+        return None
+    return url.split("=")[0] + "=s96-c-k-c0x00ffffff-no-rj"
+
+
+def cache_logo(cid, url):
+    with _logo_lock:
+        _logos[cid] = (time.monotonic() + (21600 if url else 300), url)
+        _logos.move_to_end(cid)
+        if len(_logos) > 1024:
+            _logos.popitem(last=False)
+
+
+def channel_logo(cid):
+    if not re.fullmatch(r"UC[a-zA-Z0-9_-]{22}", cid):
+        return None
+    with _logo_lock:
+        if cid in _logos and _logos[cid][0] > time.monotonic():
+            return _logos[cid][1]
+    # Also handles channels saved before avatar collection was introduced.
+    url = None
+    try:
+        with httpx.stream("GET", "https://www.youtube.com/channel/" + cid, timeout=5) as res:
+            res.raise_for_status()
+            head = bytearray()
+            for chunk in res.iter_bytes(65536):
+                head.extend(chunk)
+                if b"</head>" in chunk or len(head) >= 3 * 1024 * 1024:
+                    break
+            match = re.search(rb'<meta property="og:image" content="([^"]+)"', head)
+            if match:
+                url = logo_url(unescape(match[1].decode("utf-8", errors="replace")))
+    except httpx.HTTPError:
+        pass
+    cache_logo(cid, url)
+    return url
 
 
 def normalize(raw):
@@ -40,6 +89,14 @@ def collect(url, shorts=False, limit=60):
     cid = info["channel_id"]
     if not re.fullmatch("UC[a-zA-Z0-9_-]{22}", cid):
         raise ValueError
+    for thumb in info.get("thumbnails") or []:
+        if thumb.get("id") == "avatar_uncropped" or (
+            thumb.get("width") and thumb.get("width") == thumb.get("height")
+        ):
+            avatar = logo_url(thumb.get("url"))
+            if avatar:
+                cache_logo(cid, avatar)
+                break
     videos = [
         (
             e["id"],

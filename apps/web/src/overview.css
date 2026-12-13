@@ -273,3 +273,23 @@
     padding: 4px;
   }
 }
+.channelLogo {
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+}
+.channelLogo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.item .channelLogo {
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+}
+.pickTop .channelLogo {
+  width: 46px;
+  height: 46px;
+}

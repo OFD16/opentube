@@ -1,7 +1,9 @@
 import html
+import ipaddress
 import json
 import os
 import smtplib
+import socket
 import ssl
 from email.message import EmailMessage
 from pathlib import Path
@@ -124,16 +126,84 @@ def store(profile, slot=0):
     tmp.replace(path)
 
 
+def smtp_addresses(host, port, security):
+    """Resolve once per connection. Never pass unchecked names to the socket."""
+    permitted = {
+        name.strip().lower()
+        for name in os.getenv("OPENTUBE_SMTP_HOST", "").split(",")
+        if name.strip()
+    }
+    if permitted and host.lower() not in permitted:
+        raise HTTPException(403, "smtpHost")
+    if (security, port) not in {
+        ("TLS", 465),
+        ("TLS", 2465),
+        ("STARTTLS", 587),
+        ("STARTTLS", 2525),
+        ("STARTTLS", 2587),
+    }:
+        raise HTTPException(422, "smtpPort")
+    if "." not in host or host.endswith("."):
+        raise HTTPException(403, "smtpPublic")
+    try:
+        addresses = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError:
+        raise HTTPException(422, "smtpDns") from None
+    if not addresses:
+        raise HTTPException(422, "smtpDns")
+    for _, _, _, _, addr in addresses:
+        ip = ipaddress.ip_address(addr[0])
+        if (
+            not ip.is_global
+            or ip.is_multicast
+            or ip.is_reserved
+            or (
+                isinstance(ip, ipaddress.IPv6Address)
+                and (
+                    ip.ipv4_mapped
+                    or ip.sixtofour
+                    or ip.teredo
+                    or ip in ipaddress.ip_network("64:ff9b::/96")
+                )
+            )
+        ):
+            raise HTTPException(403, "smtpPublic")
+    return addresses
+
+
+class HostedSMTP(smtplib.SMTP):
+    def _get_socket(self, host, port, timeout):
+        security = "TLS" if isinstance(self, smtplib.SMTP_SSL) else "STARTTLS"
+        addresses = smtp_addresses(host, port, security)
+        for family, kind, proto, _, address in addresses[:3]:
+            sock = socket.socket(family, kind, proto)
+            try:
+                sock.settimeout(timeout)
+                sock.connect(address)
+                return sock
+            except OSError:
+                sock.close()
+        raise OSError("SMTP connection failed")
+
+
+class HostedSMTPSSL(smtplib.SMTP_SSL, HostedSMTP):
+    """SMTP_SSL wraps the pinned socket with TLS for the original hostname."""
+
+
 def mail(subject="", lines=None, attachment=None, recipient=None):
     cfg = config("smtp")
     if recipient and cfg["recipient"] != recipient:
         raise HTTPException(409, "smtp")
     context = ssl.create_default_context()
     addr = (cfg["host"], cfg["port"])
+    if tenancy.hosted() and cfg["security"] not in ("TLS", "STARTTLS"):
+        raise HTTPException(403, "smtpPort")
+    tls_client = HostedSMTPSSL if tenancy.hosted() else smtplib.SMTP_SSL
+    starttls_client = HostedSMTP if tenancy.hosted() else smtplib.SMTP
     with (
-        smtplib.SMTP_SSL(*addr, timeout=12, context=context)
+        tls_client(*addr, timeout=12, context=context)
         if cfg["security"] == "TLS"
-        else smtplib.SMTP(*addr, timeout=12)
+        else starttls_client(*addr, timeout=12)
     ) as client:
         if cfg["security"] == "STARTTLS":
             client.starttls(context=context)

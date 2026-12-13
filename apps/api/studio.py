@@ -313,13 +313,7 @@ def store(body: connect.SMTP | connect.Provider, slot: int = 0):
     profile_key(body.kind, slot)
     if tenancy.hosted():
         if body.kind == "smtp":
-            permitted = os.getenv("OPENTUBE_SMTP_HOST", "")
-            if (
-                body.host != permitted
-                or body.security == "local"
-                or body.port not in (465, 587)
-            ):
-                raise HTTPException(403, "restricted")
+            connect.smtp_addresses(body.host, body.port, body.security)
         elif body.endpoint not in os.getenv("OPENTUBE_AI_ENDPOINTS", "").split(","):
             raise HTTPException(403, "restricted")
     connect.store(body, slot)
@@ -340,6 +334,16 @@ def test(kind: Kind, send: bool = False, slot: int = 0):
             connect.mail("OpenTube", ["OpenTube SMTP test"] if send else None)
         else:
             connect.answer("Reply OK", [], slot)
+    except HTTPException as exc:
+        if kind == "smtp":
+            raise
+        raise HTTPException(502, "connection") from exc
+    except connect.smtplib.SMTPAuthenticationError:
+        raise HTTPException(502, "smtpAuth") from None
+    except connect.smtplib.SMTPRecipientsRefused:
+        raise HTTPException(502, "smtpRecipient") from None
+    except (connect.smtplib.SMTPSenderRefused, connect.smtplib.SMTPDataError):
+        raise HTTPException(502, "smtpSender") from None
     except Exception:
         raise HTTPException(502, "connection") from None
     return {"ok": True}

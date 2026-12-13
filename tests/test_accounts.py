@@ -214,3 +214,61 @@ def test_manager_invites(hosted):
         hosted.post("auth/register", json={**creds, "email": "other@example.org"}).status_code
         == 403
     )
+
+
+def test_public_smtp_and_optional_restriction(hosted, monkeypatch):
+    from packages import connect
+
+    create(hosted, "mail@example.org")
+    monkeypatch.delenv("OPENTUBE_SMTP_HOST", raising=False)
+    body = dict(
+        kind="smtp",
+        host="smtp.resend.com",
+        port=587,
+        security="STARTTLS",
+        username="resend",
+        sender="info@example.org",
+        recipient="",
+        secret="test-only",
+    )
+    bad = hosted.put("settings", json=body)
+    assert bad.status_code == 422 and bad.json() == {"detail": "smtpRecipient"}
+    body["recipient"] = "recipient@example.org"
+    ips = ["1.1.1.1"]
+
+    def resolve(host, port, type):
+        return [(connect.socket.AF_INET, type, 6, "", (v, port)) for v in ips]
+
+    monkeypatch.setattr(connect.socket, "getaddrinfo", resolve)
+    result = hosted.put("settings", json=body)
+    assert result.is_success and "test-only" not in result.text
+    assert hosted.put("settings", json=dict(body, host="mail.example.org")).is_success
+    assert hosted.put("settings", json=dict(body, port=465)).json()["detail"] == "smtpPort"
+    monkeypatch.setenv("OPENTUBE_SMTP_HOST", "smtp.resend.com, smtp.example.org")
+    assert hosted.put("settings", json=dict(body, host="mail.example.org")).status_code == 403
+    assert hosted.put("settings", json=body).is_success
+    ips.append("127.0.0.1")
+    assert hosted.put("settings", json=body).json() == {"detail": "smtpPublic"}
+    assert hosted.post("settings/smtp/test").json() == {"detail": "smtpPublic"}
+    ips[:] = ["::1"]
+    assert hosted.put("settings", json=body).status_code == 403
+
+
+def test_pinned_smtp_tls(monkeypatch):
+    from unittest.mock import Mock
+
+    from packages import connect
+
+    monkeypatch.delenv("OPENTUBE_SMTP_HOST", raising=False)
+    raw, ctx = Mock(), Mock()
+
+    def resolve(host, port, type):
+        return [(connect.socket.AF_INET, type, 6, "", ("1.1.1.1", port))]
+
+    smtp = connect.HostedSMTPSSL(context=ctx, local_hostname="localhost")
+    smtp._host = "mail.example.org"
+    monkeypatch.setattr(connect.socket, "getaddrinfo", resolve)
+    monkeypatch.setattr(connect.socket, "socket", lambda *args: raw)
+    assert smtp._get_socket(smtp._host, 465, 12) == ctx.wrap_socket.return_value
+    raw.connect.assert_called_once_with(("1.1.1.1", 465))
+    ctx.wrap_socket.assert_called_once_with(raw, server_hostname="mail.example.org")

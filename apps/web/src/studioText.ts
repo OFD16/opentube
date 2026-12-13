@@ -214,6 +214,34 @@ export const text = {
     "Çok fazla deneme. Beş dakika sonra tekrar dene.",
     "Too many attempts. Try again in five minutes.",
   ],
+  smtpRecipient: [
+    "Alıcı alanına raporları alacak geçerli bir e-posta adresi yaz.",
+    "Enter a valid recipient email for reports.",
+  ],
+  smtpSender: [
+    "Geçerli bir gönderen adresi yaz ve alan adının sağlayıcıda doğrulandığını kontrol et.",
+    "Enter a valid sender address and verify the domain with your provider.",
+  ],
+  smtpPort: [
+    "TLS için 465 veya 2465, STARTTLS için 587, 2525 veya 2587 seç.",
+    "Use TLS on 465 or 2465, or STARTTLS on 587, 2525 or 2587.",
+  ],
+  smtpHost: [
+    "Bu sunucu OPENTUBE_SMTP_HOST izin listesinde yok.",
+    "This server is outside the OPENTUBE_SMTP_HOST allowlist.",
+  ],
+  smtpPublic: [
+    "Hesaplı sürümde yalnızca internete açık SMTP sunucuları kullanılabilir.",
+    "Only public SMTP servers are supported in account mode.",
+  ],
+  smtpDns: [
+    "SMTP sunucu adı çözümlenemedi. Sunucu alanını kontrol et.",
+    "Cannot resolve the SMTP server. Check the host field.",
+  ],
+  smtpAuth: [
+    "SMTP girişi reddedildi. Kullanıcı adı ve API anahtarını kontrol et.",
+    "SMTP login failed. Check your username and API key.",
+  ],
   restricted: [
     "Sunucu bu bağlantıya izin vermiyor.",
     "This connection is disabled by the host.",

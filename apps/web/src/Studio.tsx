@@ -840,12 +840,26 @@ function MailSettings({ lang }: { lang: Lang }) {
   return (
     <article>
       <h2>SMTP</h2>
+      <p>
+        {lang === "tr"
+          ? "Alıcı, rapor ve test iletilerinin gönderileceği e-posta adresidir."
+          : "Recipient is the email address for reports and test messages."}
+      </p>
+      {String(profile.host).trim().toLowerCase() === "smtp.resend.com" && (
+        <p>
+          Resend · STARTTLS 587 ·{" "}
+          {lang === "tr"
+            ? "Kullanıcı adı resend, parola Resend API anahtarı. Gönderen alan adını Resend’de doğrula."
+            : "Username resend, password is your Resend API key. Verify the sender domain in Resend."}
+        </p>
+      )}
       <div className="fields">
         {Object.keys(defaults)
           .filter((k) => k !== "kind" && k !== "enabled")
           .map((k) => (
             <label key={k}>
               {t(k)}
+              {["host", "sender", "recipient", "port"].includes(k) ? " *" : ""}
               {k === "security" ? (
                 <select
                   value={String(profile[k])}
@@ -857,12 +871,15 @@ function MailSettings({ lang }: { lang: Lang }) {
                 </select>
               ) : (
                 <input
+                  required={["host", "sender", "recipient", "port"].includes(k)}
                   type={
-                    k === "secret"
-                      ? "password"
-                      : typeof defaults[k] === "number"
-                        ? "number"
-                        : "text"
+                    ["sender", "recipient"].includes(k)
+                      ? "email"
+                      : k === "secret"
+                        ? "password"
+                        : typeof defaults[k] === "number"
+                          ? "number"
+                          : "text"
                   }
                   placeholder={
                     k === "secret" && profile.hasSecret ? "••••••••" : ""
@@ -910,7 +927,12 @@ function MailSettings({ lang }: { lang: Lang }) {
                 if (k === "save")
                   set({
                     ...defaults,
-                    ...(await call("settings" + suffix, "PUT", profile)),
+                    ...(await call("settings" + suffix, "PUT", {
+                      ...profile,
+                      host: String(profile.host).trim(),
+                      sender: String(profile.sender).trim(),
+                      recipient: String(profile.recipient).trim(),
+                    })),
                   });
                 else if (k === "delete") {
                   await call("settings/" + kind + suffix, "DELETE");

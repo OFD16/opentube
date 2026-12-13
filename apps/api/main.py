@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import FileResponse, JSONResponse
+from starlette.responses import FileResponse, JSONResponse, RedirectResponse
 
 from apps.api import accounts, conversations, studio
 from packages import collectors, tenancy
@@ -28,6 +28,20 @@ app.include_router(conversations.router)
 
 @app.exception_handler(RequestValidationError)
 async def invalid(request, exc):
+    if (
+        request.url.path == "/api/v1/settings"
+        and isinstance(exc.body, dict)
+        and exc.body.get("kind") == "smtp"
+    ):
+        fields = {error["loc"][-1] for error in exc.errors() if error["loc"]}
+        for field, code in [
+            ("recipient", "smtpRecipient"),
+            ("sender", "smtpSender"),
+            ("host", "smtpDns"),
+            ("port", "smtpPort"),
+        ]:
+            if field in fields:
+                return JSONResponse({"detail": code}, status_code=422)
     return JSONResponse({"detail": "invalid"}, status_code=422)
 
 
@@ -64,7 +78,7 @@ async def prevent_cross_origin(request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     if path.endswith(("/", ".html")):
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' https://i.ytimg.com data: blob:; frame-src https://www.youtube-nocookie.com; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            "default-src 'self'; img-src 'self' https://i.ytimg.com https://yt3.googleusercontent.com https://yt3.ggpht.com data: blob:; frame-src https://www.youtube-nocookie.com; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
     return response
 
@@ -265,6 +279,16 @@ def sync(cid: str):
             Query(query="https://youtube.com/channel/" + cid, shorts=fmt == "short")
         )
     return result
+
+
+@app.get(prefix + "/{cid}/avatar")
+def avatar(cid: str):
+    with database() as db:
+        channel(db, cid)
+    url = collectors.channel_logo(cid)
+    if not url:
+        raise HTTPException(404, "missing")
+    return RedirectResponse(url)
 
 
 @app.get(prefix + "/{cid}/videos")

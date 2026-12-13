@@ -4,7 +4,9 @@ OpenTube Community currently trusts the local OS user. Bind to loopback only. Av
 
 The database may contain private interests, message history and recipients. Protect data, backups and the credential directory. The local encryption key is stored separately from SQLite alongside the encrypted profiles. Anyone reading the whole vault can recover those profiles. Delete compromised profiles and rotate credentials at the provider.
 
-Real thumbnail requests contact YouTube directly from the browser. Channel scans, live searches, public details and selected automations contact external sources. Provider tests, model requests and approved mail operations use configured endpoints. No platform account or telemetry service is required.
+Video thumbnails and channel avatars contact YouTube from the browser. The server caches public avatar URLs and can retrieve missing channel metadata. Channel scans, live searches, public details and selected automations contact external sources. Provider tests, model requests and approved mail operations use configured endpoints. No platform account or telemetry service is required.
+
+Account SMTP defaults to public destinations on supported encrypted mail ports. Set OPENTUBE_SMTP_HOST to a comma-separated list of exact public mail hostnames to limit access. A blank value allows user choice. Addresses are checked at configuration and pinned at connection time. Restrict outbound traffic at the infrastructure layer as well.
 
 For private reporting, contact the repository owner directly. Omit keys, full profiles and database files from reports.
 
