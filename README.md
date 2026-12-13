@@ -29,6 +29,8 @@ docker compose -f compose.publish.yaml up --build -d --wait
 docker compose -f compose.publish.yaml exec accounts .venv/bin/python -m apps.api.accounts invite
 ```
 
+To grant invitation management to an existing trusted account, run `cd /app && .venv/bin/python -m apps.api.accounts grant-invites owner@example.com` in the container terminal, replacing the sample address. Reload Settings → Invitations to create, copy or revoke single-use links. Use `revoke-invites` to remove permission. Only invite mode enables this panel. Managers can revoke any pending invitation.
+
 Keep the invitation private. Verify HTTPS, sign-in, account isolation and restore procedures before inviting users. Source is available for use under [PolyForm Noncommercial](LICENSE).
 
 ## Start locally
@@ -86,6 +88,7 @@ The directory is mounted read-only. Use Media analysis and enable transcription 
 ## Using the app
 
 - Search a public channel by handle or URL. Select Videos or Shorts and the maximum number of entries. A cancelled scan discards its results. Requests already in progress can still finish on the network.
+- Overview offers a curated directory filtered by country, language and topic. It summarizes all saved channels except the demo, including CSV imports. Each video contributes its latest recorded view count once. Audience counts may overlap. Select a ranked channel for its individual report.
 - Atlas Films is synthetic. Follow it to save the example. In Channels, CSV import accepts the [template](apps/web/public/template.csv). One channel per file, at most 1,000 rows or 2 MB. Use UTF-8, stable unique IDs and ISO dates. Naive dates use UTC. Leave unknown counts blank. A repeat import with the same channel name and IDs appends samples. Analysis CSV exports contain the filtered list and use a different layout.
 - Compare two saved channels with a shared format and publication window. Views are lifetime counts. Open channel history to see subscriber changes across actual observations and optional RPM scenarios. The sample has no historical subscriber data.
 - Discover searches stored titles and labels. YouTube search requests up to 20 public videos. Optionally fetch subscriber metadata for the first five distinct channels. Unknown values are excluded from numeric filters. The leading channel share describes this sample only. Bookmark stored videos with a collection name.

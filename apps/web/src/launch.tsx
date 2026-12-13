@@ -569,8 +569,8 @@ function Guide() {
         <p>
           <a href="/app/">{english ? "Open app" : "Uygulamayı aç"}</a>{" "}
           {english
-            ? "and click Follow on the Atlas Films sample. To research another channel, enter its @handle or URL. Try a 5× threshold in Outliers."
-            : "ve Atlas Films örneğinde Takip et seçeneğini kullan. Kendi araştırman için bir kanalın @kullanıcıadını veya bağlantısını gir. Öne çıkanlar sekmesinde 5× eşiğini dene."}
+            ? "and add channels from the suggestions or the search bar. Click a channel in the ranking to view its videos. For a demo, choose Show sample channel and follow Atlas Films. To research another channel, enter its @handle or URL. Try a 5× threshold in Outliers."
+            : "ve önerilerden veya arama çubuğundan kanal ekle. Videolar için sıralamadaki kanala tıkla. Demo için Örnek kanalı göster ile Atlas Films’i açıp takip edebilirsin. Kendi araştırman için bir kanalın @kullanıcıadını veya bağlantısını gir. Öne çıkanlar sekmesinde 5× eşiğini dene."}
         </p>
         <h3>{english ? "What does 8.5× mean?" : "8,5× nasıl okunur?"}</h3>
         <p>
@@ -703,6 +703,13 @@ function Guide() {
             "docker compose -f compose.publish.yaml up -d --build --wait\ndocker compose -f compose.publish.yaml exec accounts .venv/bin/python -m apps.api.accounts invite"
           }
         />
+        <h3>{english ? "Manage invitations" : "Davet yönetimi"}</h3>
+        <p>
+          {english
+            ? "For invite-only registration, grant permission to an existing trusted account. In the running container terminal, replace the address below with your own registered email. Refresh the app and open Settings → Invitations. Each link can be used once within 24 hours. To remove permission, use revoke-invites."
+            : "Davetli kayıt modunda mevcut bir hesaba yetki vermek için çalışan konteynerin terminalinde aşağıdaki e-posta yerine kayıtlı adresini yaz. Sayfayı yenile ve Ayarlar → Davetler bölümünü aç. Bağlantılar tek kullanımlıktır ve 24 saatte sona erer. Yetkiyi kaldırmak için revoke-invites kullan."}
+        </p>
+        <CopyBox text="cd /app && .venv/bin/python -m apps.api.accounts grant-invites owner@example.com" />
         <p>
           {english
             ? "Keep the invite code private. The homepage shows the tour and /app/ opens sign-in. Restrict OPENTUBE_AI_ENDPOINTS for providers and OPENTUBE_SMTP_HOST for email. Back up data and encryption keys before updating."

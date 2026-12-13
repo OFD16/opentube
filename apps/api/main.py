@@ -195,6 +195,23 @@ def channels():
         return [dict(r) for r in db.execute("SELECT * FROM channels ORDER BY captured DESC")]
 
 
+@app.get("/api/v1/overview")
+def overview():
+    with database() as db:
+        rows = db.execute("""
+            SELECT c.id,c.name,c.handle,c.subscribers,c.captured,
+                   count(v.id) AS videos,count(s.views) AS measured,sum(s.views) AS views
+            FROM channels c
+            LEFT JOIN videos v ON v.channel_id=c.id
+            LEFT JOIN snapshots s ON s.video_id=v.id AND s.captured=(
+                SELECT max(captured) FROM snapshots WHERE video_id=v.id
+            )
+            WHERE c.id != 'demo'
+            GROUP BY c.id ORDER BY views DESC, c.name, c.id
+        """)
+        return [dict(r) for r in rows]
+
+
 @app.get("/api/v1/sample")
 def preview():
     with database(True) as db:

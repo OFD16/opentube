@@ -1,3 +1,4 @@
+import { Invitations } from "./Invitations";
 import { McpSessions } from "./McpSessions";
 import { Profiles } from "./Providers";
 import { ChatView, useAssistant, useScreen } from "./Assistant";
@@ -23,6 +24,7 @@ export async function call(path: string, method = "GET", data?: unknown) {
 }
 
 type Props = {
+  canInvite?: boolean;
   lang: Lang;
   page: number;
   c?: Report;
@@ -1627,6 +1629,7 @@ export function Studio(props: Props) {
   else
     screen = (
       <>
+        {props.canInvite && <Invitations lang={lang} />}
         <McpSessions lang={lang} />
         <Approvals lang={lang} />
         <Profiles lang={lang} />

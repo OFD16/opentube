@@ -39,6 +39,7 @@ def registry():
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT REFERENCES accounts ON DELETE CASCADE,expires INTEGER);
         CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
         CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,expires INTEGER);
+        CREATE TABLE IF NOT EXISTS invite_managers(owner TEXT PRIMARY KEY REFERENCES accounts ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS attempts(bucket TEXT PRIMARY KEY,count INTEGER,expires INTEGER);
         """)
         with db:
@@ -102,11 +103,77 @@ def limit(request, email):
                 raise HTTPException(429, "rateLimit")
 
 
+def can_invite(owner):
+    with registry() as db:
+        return bool(
+            db.execute("SELECT 1 FROM invite_managers WHERE owner=?", (owner,)).fetchone()
+        )
+
+
+def manage_invites(email, grant):
+    with registry() as db:
+        row = db.execute(
+            "SELECT id FROM accounts WHERE email=?", (email.strip().casefold(),)
+        ).fetchone()
+        if not row:
+            raise ValueError("Account not found")
+        db.execute(
+            "INSERT OR IGNORE INTO invite_managers VALUES(?)"
+            if grant
+            else "DELETE FROM invite_managers WHERE owner=?",
+            (row[0],),
+        )
+
+
+def require_manager(request):
+    require_host()
+    user = identity(request)
+    if not user or not can_invite(user["id"]) or signup_mode() != "invite":
+        raise HTTPException(403, "forbidden")
+
+
+@router.get("/invites")
+def active_invites(request: Request):
+    require_manager(request)
+    with registry() as db:
+        return [
+            {"id": r["token"][:16], "expires": r["expires"]}
+            for r in db.execute(
+                "SELECT token,expires FROM invites WHERE expires>? ORDER BY expires DESC",
+                (int(time.time()),),
+            )
+        ]
+
+
+@router.post("/invites")
+def new_invite(request: Request):
+    require_manager(request)
+    code = issue_invite()
+    return {"code": code, "id": digest(code)[:16]}
+
+
+@router.delete("/invites/{ref}")
+def revoke_invite(ref: str, request: Request):
+    require_manager(request)
+    with registry() as db:
+        if (
+            len(ref) != 16
+            or not db.execute(
+                "DELETE FROM invites WHERE substr(token,1,16)=?", (ref,)
+            ).rowcount
+        ):
+            raise HTTPException(404, "missing")
+    return {"ok": True}
+
+
 @router.get("/session")
 def session(request: Request):
     if not tenancy.hosted():
         return {"mode": "community"}
-    return {"mode": signup_mode(), "user": identity(request)}
+    user = identity(request)
+    if user:
+        user["canInvite"] = signup_mode() == "invite" and can_invite(user["id"])
+    return {"mode": signup_mode(), "user": user}
 
 
 def require_host():
@@ -187,8 +254,18 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["invite"])
-    parser.parse_args()
+    parser.add_argument("action", choices=["invite", "grant-invites", "revoke-invites"])
+    parser.add_argument("email", nargs="?")
+    args = parser.parse_args()
     if not tenancy.hosted():
         raise SystemExit("Account mode is disabled")
-    print(issue_invite())
+    if args.action == "invite":
+        print(issue_invite())
+    else:
+        if not args.email:
+            parser.error("Specify the email of an existing account")
+        try:
+            manage_invites(args.email, args.action == "grant-invites")
+        except ValueError as exc:
+            parser.error(str(exc))
+        print("Invite permissions updated")

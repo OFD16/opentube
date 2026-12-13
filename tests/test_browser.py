@@ -43,6 +43,7 @@ def test_dashboard(tmp_path):
         with server(tmp_path) as url:
             page = browser.new_page(viewport={"width": 1440, "height": 960})
             page.goto(url)
+            page.locator(".trySample").click()
             expect(page.locator("tbody tr").first).to_contain_text("8,5×")
             page.get_by_text("Takip et", exact=True).click()
             expect(page.get_by_text("Takip ediliyor")).to_be_visible()
@@ -60,6 +61,7 @@ def test_dashboard(tmp_path):
         with server(tmp_path) as url:
             page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True)
             page.goto(url)
+            page.locator(".trySample").click()
             expect(page.get_by_text("Takip ediliyor")).to_be_visible()
             page.screenshot(path="data/mobile.png", full_page=True)
             assert page.evaluate("document.documentElement.scrollWidth") <= 390
@@ -83,6 +85,7 @@ def test_layout_and_comparison(tmp_path):
         data["videos"][10]["title"] = "X" * 110
         page.route("**/api/v1/sample", lambda route: route.fulfill(json=data))
         page.goto(url)
+        page.locator(".trySample").click()
         expect(page.locator(".thumb")).to_have_count(10)
         for width in [1440, 930, 680, 390, 360]:
             page.set_viewport_size({"width": width, "height": 880})
@@ -122,7 +125,7 @@ def test_layout_and_comparison(tmp_path):
                 lambda route, request, row=row: route.fulfill(json=row),
             )
         page.reload()
-        expect(page.locator("h1")).to_contain_text("Channel 1")
+        expect(page.locator(".overview")).to_be_visible()
         page.get_by_text("Karşılaştır", exact=True).click()
         expect(page.locator(".metric").nth(2).locator("strong")).to_have_text(
             ["1.500", "2.000"]
@@ -145,6 +148,7 @@ def test_studio_ui(tmp_path, monkeypatch):
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
+        page.locator(".trySample").click()
         page.get_by_text("Takip et", exact=True).click()
         expect(page.get_by_text("Takip ediliyor")).to_be_visible()
         page.locator(".video-link").first.click()
@@ -205,6 +209,7 @@ def test_group_selection(tmp_path):
         page = browser.new_page()
         page.set_default_timeout(6000)
         page.goto(url)
+        page.locator(".trySample").click()
         page.get_by_text("Takip et", exact=True).click()
         expect(page.get_by_text("Takip ediliyor")).to_be_visible()
         page.locator("nav").get_by_text("Takip listem").click()
@@ -226,14 +231,14 @@ def test_navigation_during_startup(tmp_path):
         chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
         browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
         page = browser.new_page()
-        # Hold the initial sample until the user has left the dashboard.
+        # Hold the summary until the user has left the dashboard.
         pending = []
-        page.route("**/api/v1/sample", lambda route: pending.append(route))
-        with page.expect_request("**/api/v1/sample"):
+        page.route("**/api/v1/overview", lambda route: pending.append(route))
+        with page.expect_request("**/api/v1/overview"):
             page.goto(url)
         page.locator("nav").get_by_text("Medya analizi", exact=True).click()
         expect(page.get_by_text("Yorumları yapıştır", exact=True)).to_be_visible()
-        with page.expect_response("**/api/v1/channels"):
+        with page.expect_response("**/api/v1/overview"):
             pending[0].continue_()
         page.wait_for_load_state("networkidle")
         expect(page.get_by_text("Yorumları yapıştır", exact=True)).to_be_visible()
@@ -292,6 +297,7 @@ def test_contextual_assistant(tmp_path, monkeypatch):
             ),
         ).ok
         page.reload()
+        page.locator(".trySample").click()
         page.locator(".video-link").first.click()
         page.get_by_text("Yorumlar", exact=True).click()
         expect(page.locator("dialog")).to_contain_text("Kamera ayarları")
@@ -438,6 +444,7 @@ def test_product_tour(tmp_path, monkeypatch):
                 "Watch film" if other == "en" else "Filmi izle"
             )
             page.locator(".mint").click()
+            page.locator(".trySample").click()
             expect(page.locator("tbody tr").first).to_contain_text(
                 "8.5×" if other == "en" else "8,5×"
             )
@@ -536,4 +543,56 @@ def test_companion_popup():
             "hosted": "https://workspace.example.org",
             "profile": "hosted",
         }
+        browser.close()
+
+
+def test_invitation_link(tmp_path, monkeypatch):
+    import secrets
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENTUBE_VAULT", str(tmp_path / "vault"))
+    monkeypatch.setenv("OPENTUBE_ACCOUNTS", "1")
+    monkeypatch.setenv("OPENTUBE_SECURE_COOKIE", "0")
+    monkeypatch.setenv("OPENTUBE_SIGNUP", "invite")
+    monkeypatch.setenv("OPENTUBE_WORKER", "0")
+
+    def cli(*args):
+        return subprocess.check_output(
+            [sys.executable, "-m", "apps.api.accounts", *args], text=True
+        ).strip()
+
+    with sync_playwright() as pw, server(tmp_path) as url:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        owner = browser.new_page()
+        owner.set_default_timeout(6500)
+        email = "owner@example.org"
+        assert owner.request.post(
+            url + "/api/v1/auth/register",
+            data={
+                "email": email,
+                "password": secrets.token_urlsafe(24),
+                "invite": cli("invite"),
+            },
+        ).ok
+        cli("grant-invites", email)
+        owner.goto(url + "/app/")
+        owner.locator("nav").get_by_text("Ayarlar").click()
+        owner.get_by_text("Davet oluştur").click()
+        link = owner.locator(".inviteLink input").input_value()
+        guest = browser.new_page()
+        guest.set_default_timeout(6500)
+        guest.goto(link)
+        expect(guest.locator("input[name=invite]")).to_be_visible()
+        assert "#" not in guest.url
+        guest.locator("input[name=email]").fill("guest@example.org")
+        guest.locator("input[name=password]").fill(secrets.token_urlsafe(24))
+        guest.locator("form .primary").click()
+        expect(guest.locator(".startBanner")).to_be_visible()
+        guest.locator("nav").get_by_text("Ayarlar").click()
+        expect(guest.locator(".studio h1")).to_have_text("Ayarlar")
+        expect(guest.locator(".invites")).to_have_count(0)
+        owner.locator(".invites").get_by_text("Yenile").click()
+        expect(owner.locator(".inviteRow")).to_have_count(0)
+        expect(owner.locator(".inviteLink")).to_have_count(0)
         browser.close()

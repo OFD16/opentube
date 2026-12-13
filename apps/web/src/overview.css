@@ -1,0 +1,275 @@
+.overviewHeading,
+.pickTop,
+.pickFoot,
+.inviteRow,
+.pickFilters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.overviewHeading,
+.pickFoot,
+.inviteRow {
+  justify-content: space-between;
+}
+.overviewHeading {
+  margin: 26px 0 16px;
+}
+.overviewHeading:first-child {
+  margin-top: 0;
+}
+.startBanner {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background:
+    radial-gradient(circle at 85% 20%, #6452bb, transparent 48%),
+    linear-gradient(110deg, #15132e, #31246b);
+  color: #fff;
+  border-radius: 20px;
+  padding: 32px clamp(20px, 3vw, 44px);
+  gap: 12px;
+  overflow: hidden;
+}
+.workspaceLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #92ffdc;
+  font-weight: 750;
+}
+.startBanner h1 {
+  font-size: clamp(28px, 3vw, 40px);
+  letter-spacing: -0.045em;
+  margin: 10px 0;
+}
+.startBanner p {
+  color: #dddaf2;
+  font-size: 14px;
+  max-width: 540px;
+  margin: 8px 0 18px;
+}
+.startBanner .controls {
+  margin: 0;
+}
+.startAdd {
+  padding: 12px 16px;
+  background: #86ffd7;
+  color: #16172a;
+}
+.trySample {
+  color: #fff;
+  font-size: 13px;
+}
+.welcomeArt {
+  width: 32%;
+  max-width: 320px;
+  flex: none;
+}
+.pickSearch,
+.pickFilters select {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 10px 13px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.pickSearch {
+  color: var(--dim);
+  max-width: 100%;
+}
+.pickSearch input {
+  width: 100%;
+  color: var(--ink);
+}
+.pickFilters {
+  margin: 0 0 16px;
+}
+.pickFilters select {
+  cursor: pointer;
+  max-width: 100%;
+}
+.pickGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px;
+}
+.pickTop {
+  flex-wrap: nowrap;
+}
+.pickTop strong,
+.rankName {
+  font-weight: 800;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.pickTop small,
+.rankingRow small {
+  display: block;
+  font-weight: 550;
+  margin-top: 4px;
+}
+.pickTop a {
+  margin-left: auto;
+  color: var(--dim);
+  padding: 5px;
+}
+.pickTop a:hover {
+  color: var(--accent);
+}
+.pickIcon {
+  width: 43px;
+  height: 43px;
+  flex: none;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-weight: 850;
+  background: var(--tint);
+  color: var(--accent);
+}
+.tone1 {
+  background: #dceeff;
+  color: #1754a0;
+}
+.tone2 {
+  background: var(--mint);
+  color: var(--green);
+}
+.tone3 {
+  background: #ffebd6;
+  color: #954216;
+}
+.pickFoot {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  gap: 6px;
+}
+.pickFoot button {
+  padding: 7px 10px;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--accent);
+  background: var(--tint);
+  border: 0;
+}
+.pickFoot button svg {
+  width: 15px;
+  height: 15px;
+}
+.rankingRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns:
+    44px minmax(120px, 1fr) minmax(100px, 1fr) minmax(120px, 0.6fr)
+    22px;
+  gap: 15px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  border-radius: 0;
+}
+.rankValue {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.track,
+.track span {
+  height: 8px;
+  border-radius: 8px;
+  background: var(--tint);
+}
+.track span {
+  display: block;
+  background: var(--accent);
+}
+.overviewBack {
+  color: var(--accent);
+  margin-bottom: 14px;
+}
+.inviteLink {
+  padding: 14px;
+  background: var(--tint);
+  border-radius: 10px;
+}
+.inviteLink input {
+  width: 100%;
+  background: var(--panel);
+  padding: 10px;
+  border-radius: 8px;
+}
+.inviteRow {
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  font-size: 13px;
+}
+.invites {
+  margin-bottom: 16px;
+}
+.invites [role="status"] {
+  color: var(--accent);
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .welcomeArt,
+  .track {
+    display: none;
+  }
+  .rankingRow {
+    grid-template-columns: 36px 1fr 26% 16px;
+    gap: 9px;
+  }
+  .rankingRow .pickIcon {
+    width: 36px;
+    height: 36px;
+  }
+  .pickSearch {
+    width: 100%;
+  }
+  .pickFilters {
+    gap: 7px;
+  }
+  .pickFilters select {
+    flex: 1 0 40%;
+    padding: 10px 5px;
+  }
+  .startBanner {
+    padding: 22px 18px;
+  }
+  .startBanner .controls {
+    gap: 4px;
+  }
+  .trySample {
+    padding: 9px 4px;
+  }
+  .ranking {
+    padding: 14px;
+  }
+  .rankName {
+    font-size: 13px;
+  }
+  .rankingRow small {
+    font-size: 11px;
+  }
+  .overview .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .overview .stats article {
+    padding: 13px;
+  }
+  .overview .stats svg {
+    width: 25px;
+    height: 25px;
+    padding: 4px;
+  }
+}

@@ -89,7 +89,8 @@ const duration = (s: number | null) =>
         .map((n, i) => (i ? String(n).padStart(2, "0") : n))
         .join(":");
 import { Accounts, SignOut } from "./Accounts";
-function App({ user }: { user?: string }) {
+import { Overview, type OverviewRow } from "./Overview";
+function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
   const [lang, setLang] = useState<"tr" | "en">(
       localStorage.lang === "en" ? "en" : "tr",
     ),
@@ -104,8 +105,10 @@ function App({ user }: { user?: string }) {
     [fmt, setFmt] = useState(""),
     [query, setQuery] = useState(""),
     [list, setList] = useState<Channel[]>([]),
+    [overview, setOverview] = useState<OverviewRow[]>([]),
+    [single, setSingle] = useState(false),
     [current, setCurrent] = useState<Report>(),
-    [loading, setLoading] = useState(false),
+    [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [filter, setFilter] = useState(""),
     [sort, setSort] = useState("views"),
@@ -171,6 +174,7 @@ function App({ user }: { user?: string }) {
       history.replaceState(null, "", location.pathname + location.search);
     setFmt("");
     setPage(p);
+    setSingle(false);
     setMenu(false);
     setFilter("");
     setDays(0);
@@ -178,14 +182,26 @@ function App({ user }: { user?: string }) {
     setSort(p === 2 ? "score" : "views");
     window.scrollTo(0, 0);
   }
-  async function run(action: () => Promise<Report | undefined>, jump = true) {
+  async function run(
+    action: () => Promise<Report | undefined>,
+    jump = true,
+    inspect = true,
+  ) {
     setLoading(true);
     setError("");
     try {
       const result = await action();
       if (result) setCurrent(result);
-      setList(await request(api));
-      if (jump) navigate(0);
+      const [channels, totals] = await Promise.all([
+        request(api),
+        request("/api/v1/overview"),
+      ]);
+      setList(channels);
+      setOverview(totals);
+      if (jump && result) {
+        navigate(0);
+        setSingle(inspect);
+      }
     } catch (e) {
       const k = (e as Error).message;
       setError(
@@ -198,8 +214,14 @@ function App({ user }: { user?: string }) {
     }
   }
   async function latest() {
-    const [first] = await request(api);
-    return request(first ? api + "/" + first.id + "/videos" : "/api/v1/sample");
+    const first = ((await request(api)) as Channel[]).find(
+      (channel) => channel.id !== "demo",
+    );
+    if (!first) {
+      setCurrent(undefined);
+      return;
+    }
+    return request(api + "/" + first.id + "/videos");
   }
   useEffect(() => {
     run(latest, false);
@@ -287,12 +309,14 @@ function App({ user }: { user?: string }) {
     published,
     format,
   }: Video) => ({ id, title, score, views, published, format });
+  const showOverview = (page === 0 && !single) || (page === 2 && !c);
   const base = {
     page: t.nav[page],
     chat: page === 9,
     label:
-      detail?.title || ([0, 2, 9].includes(page) && c ? c.name : t.nav[page]),
-    ...([0, 2, 9].includes(page) && c
+      detail?.title ||
+      (!showOverview && [0, 2, 9].includes(page) && c ? c.name : t.nav[page]),
+    ...(!showOverview && [0, 2, 9].includes(page) && c
       ? {
           channel: c.name,
           channel_id: c.id,
@@ -304,6 +328,16 @@ function App({ user }: { user?: string }) {
           videos: rows
             .slice(offset, offset + (page === 9 ? 30 : 10))
             .map(compactVideo),
+        }
+      : {}),
+    ...(showOverview
+      ? {
+          channels: overview.slice(0, 50),
+          metrics: {
+            channels: overview.length,
+            views: overview.reduce((s, r) => s + (r.views ?? 0), 0),
+            videos: overview.reduce((s, r) => s + r.videos, 0),
+          },
         }
       : {}),
     ...([1, 3].includes(page)
@@ -397,7 +431,7 @@ function App({ user }: { user?: string }) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                run(() => scan(query));
+                run(() => scan(query), true, false);
               }}
             >
               <Search />
@@ -457,8 +491,26 @@ function App({ user }: { user?: string }) {
               )}
               {error && <p className="error">{t[error as "error"]}</p>}
             </div>
-            {page >= 5 ? (
+            {showOverview ? (
+              <Overview
+                lang={lang}
+                data={overview}
+                loading={loading}
+                add={(q) => run(() => scan(q), true, false)}
+                show={(id) => run(() => request(api + "/" + id + "/videos"))}
+                demo={() =>
+                  run(() =>
+                    request(
+                      list.some((a) => a.id === "demo")
+                        ? api + "/demo/videos"
+                        : "/api/v1/sample",
+                    ),
+                  )
+                }
+              />
+            ) : page >= 5 ? (
               <Studio
+                canInvite={canInvite}
                 key={page}
                 lang={lang}
                 page={page}
@@ -501,7 +553,11 @@ function App({ user }: { user?: string }) {
                           if (file) {
                             const form = new FormData();
                             form.append("file", file);
-                            run(() => call("import", "POST", form));
+                            run(
+                              () => call("import", "POST", form),
+                              true,
+                              false,
+                            );
                             e.target.value = "";
                           }
                         }}
@@ -565,6 +621,14 @@ function App({ user }: { user?: string }) {
             ) : (
               c && (
                 <>
+                  {page === 0 && (
+                    <button
+                      className="overviewBack"
+                      onClick={() => navigate(0)}
+                    >
+                      ← {t.nav[0]}
+                    </button>
+                  )}
                   <div className="profile">
                     <div className="avatar">
                       {c.id === "demo" ? <Mountain /> : c.name[0]}
@@ -1020,5 +1084,7 @@ function App({ user }: { user?: string }) {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  <Accounts>{(user) => <App user={user} />}</Accounts>,
+  <Accounts>
+    {(user, canInvite) => <App user={user} canInvite={canInvite} />}
+  </Accounts>,
 );

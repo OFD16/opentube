@@ -97,3 +97,21 @@ def test_restore(client, tmp_path):
     source.rename(tmp_path / "previous.db")
     copy_database(backup, source)
     assert client.get(path + "/videos").json() == original
+
+
+def test_overview_uses_latest_snapshot_only(client):
+    with main.database() as db:
+        main.save(db, collectors.sample())
+        for views in [100, 500]:
+            main.save(
+                db,
+                ("one", "Channel one", "@a", 123, [("video1", "One", 1, 60, "video", views)]),
+            )
+        main.save(
+            db, ("two", "Channel two", "@b", None, [("video2", "Two", 1, 60, "video", None)])
+        )
+    rows = client.get("/api/v1/overview").json()
+    assert [(r["id"], r["views"], r["measured"], r["videos"]) for r in rows] == [
+        ("one", 500, 1, 1),
+        ("two", None, 0, 1),
+    ]

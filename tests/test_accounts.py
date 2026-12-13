@@ -192,3 +192,25 @@ def test_public_origin_behind_http_proxy(hosted, monkeypatch):
     res = hosted.post(path, json=data, headers={"Origin": "https://testserver"})
     assert res.is_success and "Secure" in res.headers["set-cookie"]
     assert hosted.get("auth/session").json()["user"]["email"] == data["email"]
+
+
+def test_manager_invites(hosted):
+    create(hosted, "owner@example.org")
+    assert hosted.post("auth/invites").status_code == 403
+    accounts.manage_invites("owner@example.org", True)
+    assert hosted.get("auth/session").json()["user"]["canInvite"]
+    code = hosted.post("auth/invites").json()["code"]
+    active = hosted.get("auth/invites").json()
+    assert len(active) == 1 and code not in str(active)
+    assert hosted.delete("auth/invites/" + active[0]["id"]).is_success
+    creds = dict(email="guest@example.org", password=secrets.token_urlsafe(20), invite=code)
+    assert hosted.post("auth/register", json=creds).status_code == 403
+    creds["invite"] = hosted.post("auth/invites").json()["code"]
+    assert hosted.post("auth/register", json=creds).is_success
+    assert not hosted.get("auth/session").json()["user"]["canInvite"]
+    assert hosted.get("auth/invites").status_code == 403
+    assert hosted.post("auth/invites").status_code == 403
+    assert (
+        hosted.post("auth/register", json={**creds, "email": "other@example.org"}).status_code
+        == 403
+    )

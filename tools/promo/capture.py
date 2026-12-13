@@ -79,6 +79,7 @@ def capture():
 
                 page.route("**/videos/sample2/comments", comments)
             page.goto(url + "/app/")
+            page.locator(".trySample").click()
             expect(page.locator("tbody tr").first).to_contain_text("8.5×" if en else "8,5×")
             page.evaluate("document.fonts.ready")
 

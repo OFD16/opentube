@@ -4,22 +4,27 @@ import { translate, type Lang } from "./studioText";
 
 type Session = {
   mode: "open" | "invite" | "community";
-  user?: { email: string };
+  user?: { email: string; canInvite?: boolean };
 };
 export function Accounts({
   children,
 }: {
-  children: (user?: string) => ReactNode;
+  children: (user?: string, canInvite?: boolean) => ReactNode;
 }) {
+  const [invite] = useState(
+    () => /^#invite=([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1] || "",
+  );
   const [session, setSession] = useState<Session>(),
     [busy, setBusy] = useState(false),
-    [register, setRegister] = useState(false),
+    [register, setRegister] = useState(!!invite),
     [error, setError] = useState("");
   const [lang, select] = useState<Lang>(
     localStorage.lang === "en" ? "en" : "tr",
   );
   const t = translate(lang);
   useEffect(() => {
+    if (invite)
+      history.replaceState(null, "", location.pathname + location.search);
     async function check() {
       try {
         const res = await fetch("/api/v1/auth/session", { cache: "no-store" });
@@ -43,7 +48,7 @@ export function Accounts({
     };
   }, []);
   if (session?.mode === "community" || session?.user)
-    return <>{children(session.user?.email)}</>;
+    return <>{children(session.user?.email, session.user?.canInvite)}</>;
   if (!session && !error) return null;
   return (
     <main className="access">
@@ -120,7 +125,13 @@ export function Accounts({
           {register && session?.mode === "invite" && (
             <label>
               {t("invite")}
-              <input name="invite" required type="password" />
+              <input
+                name="invite"
+                required
+                type="password"
+                autoComplete="off"
+                defaultValue={invite}
+              />
             </label>
           )}
           {register && <small>{t("passwordHelp")}</small>}
