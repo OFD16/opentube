@@ -1,0 +1,168 @@
+.exchange .chatMarkdown {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  color: var(--ink);
+  line-height: 1.7;
+}
+.chatMarkdown :is(p, ul, ol, blockquote) {
+  margin: 0.65em 0;
+}
+.chatMarkdown :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.08em;
+  font-weight: 800;
+  letter-spacing: normal;
+  line-height: 1.4;
+  margin: 1em 0 0.35em;
+}
+.chatMarkdown h1 {
+  font-size: 1.28em;
+}
+.chatMarkdown h2 {
+  font-size: 1.16em;
+}
+.chatMarkdown strong {
+  font-weight: 850;
+}
+.chatMarkdown :is(ul, ol) {
+  padding-left: 1.5em;
+}
+.chatMarkdown li + li {
+  margin-top: 0.28em;
+}
+.chatMarkdown a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chatMarkdown hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.chatMarkdown blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+  color: var(--dim);
+}
+.chatMarkdown :not(pre) > code {
+  font:
+    0.93em Consolas,
+    monospace;
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+.chatMarkdown .mdTable {
+  overflow: auto;
+  margin: 12px 0;
+}
+.chatMarkdown table {
+  width: 100%;
+  min-width: 0;
+  table-layout: auto;
+  border-collapse: collapse;
+}
+.chatMarkdown :is(td, th) {
+  width: auto;
+  min-width: 5em;
+  height: auto;
+  white-space: normal;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  color: inherit;
+  font-size: 0.94em;
+}
+.chatMarkdown th {
+  background: var(--bg);
+}
+.chatCode {
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #141624;
+  color: #e7eaff;
+  overflow: hidden;
+}
+.codeBar,
+.codeBar button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.codeBar {
+  padding: 6px 10px 6px 14px;
+  justify-content: space-between;
+  color: #c8cee5;
+  background: #242739;
+}
+.codeBar > span {
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+  font-size: 11px;
+}
+.codeBar button {
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: #f5f5ff;
+}
+.codeBar button:hover {
+  background: #41465e;
+}
+.codeBar button svg {
+  width: 14px;
+  height: 14px;
+}
+.chatCode pre {
+  margin: 0;
+  padding: 14px;
+  overflow-x: auto;
+  white-space: pre;
+  tab-size: 2;
+}
+.chatCode code {
+  font:
+    13px/1.65 Consolas,
+    monospace;
+  color: inherit;
+}
+.chatCode :is(.hljs-attr, .hljs-title, .hljs-name) {
+  color: #95ceff;
+}
+.chatCode :is(.hljs-string, .hljs-addition) {
+  color: #97e5bc;
+}
+.chatCode :is(.hljs-literal, .hljs-number, .hljs-variable) {
+  color: #ffc386;
+}
+.chatCode :is(.hljs-keyword, .hljs-built_in, .hljs-selector-tag) {
+  color: #d3afff;
+}
+.chatCode .hljs-comment {
+  color: #a6aec7;
+}
+.chatMarkdown p {
+  color: inherit;
+  font: inherit;
+  white-space: pre-line;
+}
+.chatMarkdown em {
+  font: inherit;
+  font-style: italic;
+  white-space: normal;
+  color: inherit;
+  background: none;
+  vertical-align: baseline;
+  padding: 0;
+  margin: 0;
+}
+.chatMarkdown li:has(> input[type="checkbox"]) {
+  list-style: none;
+}
+.chatMarkdown input[type="checkbox"] {
+  width: auto;
+  height: auto;
+  margin-right: 0.5em;
+}

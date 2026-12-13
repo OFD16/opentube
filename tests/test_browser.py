@@ -258,7 +258,13 @@ def test_contextual_assistant(tmp_path, monkeypatch):
             info = json.loads(data["messages"][-1]["content"])
             requests.append(info)
             answer = {
-                "reply": "Kamera soruları öne çıkıyor.",
+                "reply": (
+                    "Kamera soruları **öne çıkıyor**.\n\n"
+                    "[MCP rehberi](/rehber/#mcp)\n\n"
+                    "|Tür|Sayı|\n|---|---|\n|Kamera|2|\n\n"
+                    '```json\n{"model":"demo","active":true}\n```\n\n'
+                    "![remote](https://example.org/blocked.jpg)"
+                ),
                 "suggestions": ["Fikir üret"],
                 "questions": [{"label": "Hedef kitle?", "options": ["Yeni başlayanlar"]}],
             }
@@ -305,6 +311,17 @@ def test_contextual_assistant(tmp_path, monkeypatch):
         page.locator(".floatingChat textarea").fill("Yorumları incele")
         page.locator(".floatingChat textarea").press("Enter")
         expect(page.locator(".answer")).to_contain_text("Kamera")
+        expect(page.locator(".answer strong")).to_have_text("öne çıkıyor")
+        expect(page.locator(".answer table tbody td").first).to_have_text("Kamera")
+        expect(page.locator(".answer img")).to_have_count(0)
+        expect(page.locator(".answer a")).to_have_attribute("href", "/rehber/#mcp")
+        expect(page.locator(".answer .hljs-attr").first).to_have_text('"model"')
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        page.locator(".answer .codeBar button").click()
+        expect(page.locator(".answer .codeBar button")).to_have_text("Kopyalandı")
+        assert (
+            page.evaluate("navigator.clipboard.readText()") == '{"model":"demo","active":true}'
+        )
         assert requests[0]["data"]["screen"]["items"][1]["number"] == 2
         assert not requests[0]["data"]["results"]
         page.screenshot(path="data/assistant-dialog.png")
@@ -582,7 +599,7 @@ def test_invitation_link(tmp_path, monkeypatch):
         link = owner.locator(".inviteLink input").input_value()
         owner.reload()
         owner.locator("nav").get_by_text("Ayarlar").click()
-        owner.get_by_role("button",name="Tekrar kopyala",exact=True).click()
+        owner.get_by_role("button", name="Tekrar kopyala", exact=True).click()
         expect(owner.locator(".inviteLink input")).to_have_value(link)
         guest = browser.new_page()
         guest.set_default_timeout(6500)

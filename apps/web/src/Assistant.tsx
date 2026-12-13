@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   createContext,
   useContext,
   useState,
@@ -338,6 +340,7 @@ function Attachment({ turn }: { turn: Turn }) {
   );
 }
 
+const ChatMarkdown = lazy(() => import("./ChatMarkdown"));
 function Exchange({ turn, last }: { turn: Turn; last: boolean }) {
   const { thread, turns, lang, t, navigate } = useAssistant();
   const prior = turns.find((v) => v.id === turn.card?.attachment_turn);
@@ -360,7 +363,22 @@ function Exchange({ turn, last }: { turn: Turn; last: boolean }) {
           ))}
         </div>
       )}
-      <div className="answer">{turn.reply}</div>
+      <Suspense
+        fallback={<div>{lang === "tr" ? "Yükleniyor…" : "Loading…"}</div>}
+      >
+        <ChatMarkdown text={turn.reply} lang={lang} />
+      </Suspense>
+      {typeof turn.context.guide === "string" && (
+        <a
+          className="outline reportDownload"
+          target="_blank"
+          rel="noopener noreferrer"
+          href={"/rehber/#" + encodeURIComponent(turn.context.guide)}
+        >
+          {turn.context.guide === "mcp" ? "MCP · " : ""}
+          {lang === "tr" ? "Rehberi aç ↗" : "Open guide ↗"}
+        </a>
+      )}
       {turn.tools.map((tool, i) =>
         tool.channel_id ? (
           <a

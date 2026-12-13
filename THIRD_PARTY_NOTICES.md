@@ -4,7 +4,8 @@ Selected runtime dependencies are listed below. Version pins and artifact hashes
 
 | Component | Metadata |
 |---|---|
-| React, React DOM | MIT |
+| React, React DOM, react-markdown, remark-gfm, lowlight | MIT |
+| highlight.js | BSD-3-Clause |
 | argon2-cffi | MIT |
 | lucide-react | ISC |
 | Manrope variable font via Fontsource | OFL-1.1 |

@@ -118,6 +118,14 @@ export function McpSessions({ lang }: { lang: Lang }) {
           <RefreshCw />
         </button>
       </div>
+      <a
+        className="outline"
+        href="/rehber/#mcp"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {lang === "tr" ? "MCP bağlantı rehberi ↗" : "MCP connection guide ↗"}
+      </a>
       {error ? (
         <p role="alert" className="error">
           {t("mcpError")}

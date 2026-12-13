@@ -12,7 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-co
 COPY pyproject.toml uv.lock ./
 ARG SPEECH=0
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked if [ "$SPEECH" = 1 ]; then uv sync --frozen --no-dev --extra speech; else uv sync --frozen --no-dev; fi && mkdir /app/data /app/.secrets && chown 10001:10001 /app/data /app/.secrets
-COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md ./
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md README.md ./
+COPY docs/GUIDE.md docs/GUIDE.md
 COPY packages packages
 COPY apps/api apps/api
 COPY apps/mcp_server.py apps/mcp_server.py

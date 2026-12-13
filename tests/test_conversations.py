@@ -166,3 +166,22 @@ def test_export_buttons_and_audio(chat):
     )
     response.raise_for_status()
     assert client.get(path).json()[-1]["mime"] == "audio/wav"
+
+
+def test_mcp_help_uses_packaged_docs_without_tools(chat):
+    client, _, calls = chat
+    body = dict(lang="tr", text="MCP bağlantı linki nedir?", tools=False)
+    result = client.post("conversations", json=body).json()
+    docs = calls[0][1]["documentation"]
+    assert docs["link"] == "/rehber/#mcp"
+    assert "http://127.0.0.1:3030/mcp" in docs["sections"]["MCP"]
+    assert "Hosted accounts have no external MCP URL" in calls[0][2]["instruction"]
+    assert "Markdown" in calls[0][2]["instruction"]
+    client.post(
+        "conversations", json=dict(body, thread=result["thread"], text="JSON örneği?")
+    ).raise_for_status()
+    assert calls[1][1]["documentation"] == docs
+    client.post(
+        "conversations", json=dict(body, text="SMTP nasıl ayarlanır?")
+    ).raise_for_status()
+    assert "SMTP" in calls[2][1]["documentation"]["sections"]

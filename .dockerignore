@@ -5,7 +5,8 @@
 data
 .git
 .env
-docs
+docs/*
+!docs/GUIDE.md
 tests
 .secrets
 backups

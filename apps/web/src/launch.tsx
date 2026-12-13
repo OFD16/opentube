@@ -680,7 +680,26 @@ function Guide() {
             ? "External MCP connections work with local Community. Run docker compose ps in the project folder. Replace opentube-opentube-1 below with your container name. The client needs Docker access."
             : "Harici MCP bağlantısı yerel Community sürümüyle çalışır. Proje dizininde docker compose ps çalıştır. Aşağıdaki örneklerde opentube-opentube-1 yerine kendi konteyner adını kullan. İstemci Docker’a erişebilmelidir."}
         </p>
-        <h3>Codex CLI</h3>
+        <h3>{english ? "Local HTTP connection" : "Yerel HTTP bağlantısı"}</h3>
+        <p>
+          {english
+            ? "Account mode uses internal chat tools and provides no external MCP URL. In a local Community source installation, set OPENTUBE_MCP_TOKEN to a random secret of at least 32 characters. Start the following process in the project's directory and leave it running."
+            : "Hesaplı sürümde sohbet araçları içeride çalışır. Harici MCP adresi sunulmaz. Yerel Community kaynak kurulumunda OPENTUBE_MCP_TOKEN değişkenine en az 32 karakterlik rastgele bir gizli değer ata. Proje dizininde aşağıdaki komutu çalıştır ve işlemi açık bırak."}
+        </p>
+        <CopyBox text="uv run python -m apps.mcp_server --http" />
+        <p>
+          {english
+            ? "On the same computer, choose Streamable HTTP in your client and paste this URL."
+            : "Aynı bilgisayarda istemcinin Streamable HTTP seçeneğine bu adresi yapıştır."}
+        </p>
+        <CopyBox text="http://127.0.0.1:3030/mcp" />
+        <p>
+          {english
+            ? "Configure Bearer authentication privately in your client. Replace the placeholder with your token there. Never paste your token into chat. Docker stdio clients below do not require a URL."
+            : "İstemcinde Bearer kimlik doğrulamasını seç. Aşağıdaki yer tutucuyu yalnızca istemcide kendi değerinle değiştir. Gizli değeri sohbete yazma. Aşağıdaki Docker stdio örnekleri adres gerektirmez."}
+        </p>
+        <CopyBox text="Authorization: Bearer <OPENTUBE_MCP_TOKEN>" />
+        <h3>Codex CLI · stdio</h3>
         <CopyBox text={codex} />
         <h3>
           {english

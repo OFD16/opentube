@@ -47,6 +47,8 @@ Select a saved channel and video in Media analysis or enter a YouTube watch, Sho
 
 ### Contextual assistant
 
+Answers support Markdown headings, emphasis, lists, tables, links and fenced code. Copy each code block separately. OpenTube setup questions can include relevant sections of the bundled README and guide in the model context. Use the guide link below the answer to verify the instructions.
+
 Open the speech bubble at the bottom right of a page or video dialog. A green indicator means a saved model is enabled. It does not test connectivity. Use Connect AI to configure a profile on the Chat page. The connection test sends a small request and may incur charges. No automatic cloud fallback is used.
 
 The panel and Chat page share a conversation. Use + to start a new one, the history menu to resume, and the trash icon to delete a conversation, its files and any pending tool proposals. Older channel chats migrate into separate conversations. The current message, selected profile, up to 16 recent conversation turns with excerpts and action status, and optional screen and tool data determine the next answer. Older turns remain readable. Changing models can share previous turns with another endpoint.
@@ -56,6 +58,14 @@ Open the sliders beside the composer to disable current screen context or MCP ac
 Attach one file per message. Images are resized to JPEG and require a vision-capable endpoint. Text, Markdown, CSV, JSON and subtitles use UTF-8 up to 1 MB and the first 24,000 characters. MP4 and WebM videos, MP3, M4A and WAV audio use local measurements or transcription for up to 120 seconds. Speech needs the optional local model. The model receives the analysis of audio and video. Attachments up to 40 MB are saved in the workspace database and included in backups. Messages can include question forms, metrics, suggestions, inline media and click-to-play YouTube embeds. Rendering depends on the model returning the requested structure. Only approved card types are supported.
 
 ## MCP
+
+[Open the MCP connection guide](https://opentube.com.tr/rehber/#mcp). Hosted accounts use the assistant's internal workspace tools and have no external MCP URL. Community clients using stdio need no URL. For Streamable HTTP on the same computer, set OPENTUBE_MCP_TOKEN to a random secret of at least 32 characters, then start the server from the source checkout.
+
+```sh
+uv run python -m apps.mcp_server --http
+```
+
+Use `http://127.0.0.1:3030/mcp` with `Authorization: Bearer <OPENTUBE_MCP_TOKEN>`. Replace the placeholder privately in the client. Keep the process running. Do not expose this port publicly.
 
 Start the dashboard first. Configure a local MCP client with executable uv and arguments `--directory /absolute/path/to/opentube run python -m apps.mcp_server`. Use the same DATA_DIR as the dashboard. For clients accepting a JSON server map, replace the directory in this example.
 
@@ -72,7 +82,7 @@ Start the dashboard first. Configure a local MCP client with executable uv and a
 
 The default stdio server exposes read-only tools. Public transcript, details, thumbnail and comment requests contact external sources. Read tools also provide CSV and PDF data, title terms, watch groups and measured view shares. Set OPENTUBE_MCP_WRITE=1 in the server environment to allow proposals for in-app creation, edits, local runs, tracking changes, scan cancellation, pause and resume. Adding OPENTUBE_MCP_DELETE=1 exposes rule deletion proposals. Adding OPENTUBE_MCP_DELIVERY=1 permits a manual run proposal on an existing email rule. All three settings are off by default. Approve or dismiss each proposal from Settings within ten minutes. A proposal has no effect until approved. Do not share this server with untrusted clients.
 
-For local Streamable HTTP, set OPENTUBE_MCP_TOKEN to a strong random secret of at least 32 characters and run `uv run python -m apps.mcp_server --http`. The endpoint is http://127.0.0.1:3030/mcp. Use the Authorization bearer header. This local endpoint does not provide remote TLS termination or OAuth. External checks on Windows used MCP Inspector 2.19.0 to call generate_report over stdio and list 23 read-only tools over authenticated HTTP. MCPorter called detect_outliers over stdio. Use an absolute project directory as shown above when your client starts outside the repository. These checks used synthetic channel data.
+This local endpoint does not provide remote TLS termination or OAuth. External checks on Windows used MCP Inspector 2.19.0 to call generate_report over stdio and list 23 read-only tools over authenticated HTTP. MCPorter called detect_outliers over stdio. Use an absolute project directory as shown above when your client starts outside the repository. These checks used synthetic channel data.
 
 The send_report tool requires both write and delivery scopes. It proposes a PDF for the saved recipient. Review the address and report in Settings before approval. Changed snapshots or recipients invalidate the request. Delivery consumes approval before contacting SMTP. Check delivery status before retrying after a network error. Use MCP with the Community workspace only.
 
