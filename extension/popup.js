@@ -3,7 +3,7 @@ const el = (id) => document.getElementById(id);
 const prefs = await chrome.storage.local.get({
   local: "http://localhost:3000",
   own: "",
-  hosted: "",
+  hosted: "https://opentube.com.tr",
   profile: "local",
   lang: chrome.i18n.getUILanguage().startsWith("tr") ? "tr" : "en",
 });
@@ -13,7 +13,9 @@ const profile = el("profile"),
   url = el("url");
 profile.value = prefs.profile;
 function switchProfile() {
-  url.value = prefs[profile.value];
+  url.value =
+    prefs[profile.value] ||
+    (profile.value === "hosted" ? "https://opentube.com.tr" : "");
   url.placeholder =
     profile.value === "local" ? "http://localhost:3000" : "https://…";
   el("error").textContent = "";
@@ -60,8 +62,8 @@ async function launch(analyze) {
     host = origin(url.value.trim(), key === "local");
   } catch {
     el("error").textContent = t(
-      "Yerel profil için localhost veya 127.0.0.1, sunucu için yalnızca HTTPS alan adı gir.",
-      "Use localhost or 127.0.0.1 for local, or an HTTPS origin for servers.",
+      "Yerel kullanım için localhost veya 127.0.0.1 gir. Sunucu için https://opentube.com.tr gibi bir HTTPS adresi kullan. Yalnızca /app/ yolu kabul edilir.",
+      "Use localhost or 127.0.0.1 locally, or HTTPS for servers. Only the optional /app/ path is supported.",
     );
     return;
   }

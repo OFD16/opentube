@@ -801,14 +801,14 @@ function Guide() {
       <>
         <p>
           {english
-            ? "Download the extension ZIP, extract it and load the extension folder in Chrome or Edge using Developer mode → Load unpacked. Open a YouTube video, select a trusted local or HTTPS workspace and click Analyze video. Sign in on the destination site if prompted."
-            : "Eklenti ZIP dosyasını indirip aç. Chrome veya Edge eklentiler sayfasında Geliştirici modu → Paketlenmemiş öğe yükle ile extension klasörünü seç. YouTube videosunu aç, güvendiğin yerel veya HTTPS çalışma alanını seçip Videoyu analiz et düğmesine bas. Gerekirse açılan sitede giriş yap."}
+            ? "Download the extension ZIP, extract it and load the extension folder in Chrome or Edge using Developer mode → Load unpacked. Open a YouTube video, select a trusted local or HTTPS workspace and click Analyze video. The hosted profile accepts https://opentube.com.tr and https://opentube.com.tr/app/. Sign in on the destination site if prompted."
+            : "Eklenti ZIP dosyasını indirip aç. Chrome veya Edge eklentiler sayfasında Geliştirici modu → Paketlenmemiş öğe yükle ile extension klasörünü seç. YouTube videosunu aç, güvendiğin yerel veya HTTPS çalışma alanını seçip Videoyu analiz et düğmesine bas. OpenTube hesabım profilinde https://opentube.com.tr veya https://opentube.com.tr/app/ kullanabilirsin. Gerekirse açılan sitede giriş yap."}
         </p>
         <a
           className="extensionDownload"
           href={
             repo +
-            "/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip"
+            "/releases/download/companion-v0.1.1/OpenTube-Companion-0.1.1.zip"
           }
         >
           <Download />{" "}

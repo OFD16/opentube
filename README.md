@@ -1,6 +1,6 @@
 # OpenTube
 
-**[Chrome / Edge · Eklentiyi indir / Download extension ZIP · v0.1.0](https://github.com/OFD16/opentube/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip)** · [Releases](https://github.com/OFD16/opentube/releases/tag/companion-v0.1.0)
+**[Chrome / Edge · Eklentiyi indir / Download extension ZIP · v0.1.1](https://github.com/OFD16/opentube/releases/download/companion-v0.1.1/OpenTube-Companion-0.1.1.zip)** · [Releases](https://github.com/OFD16/opentube/releases/tag/companion-v0.1.1)
 
 [Contributing](CONTRIBUTING.md) · [Katkı rehberi](docs/CONTRIBUTING.tr.md) · [Chrome / Edge](docs/EXTENSION.md) · [Discussions](https://github.com/OFD16/opentube/discussions) · [Report an issue](https://github.com/OFD16/opentube/issues/new/choose)
 

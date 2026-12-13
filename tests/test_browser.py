@@ -550,7 +550,12 @@ def test_companion_popup():
         page.locator("#analyze").click()
         expect(page.locator("#error")).to_contain_text("HTTPS")
         page.locator("#profile").select_option("hosted")
-        page.locator("#url").fill("https://workspace.example.org")
+        expect(page.locator("#url")).to_have_value("https://opentube.com.tr")
+        page.locator("#url").fill("https://opentube.com.tr/app/")
+        page.locator("#account").click()
+        assert page.evaluate("window.opened.url") == "https://opentube.com.tr/app/"
+        assert page.evaluate("window.saved.hosted") == "https://opentube.com.tr"
+        page.locator("#url").fill("https://workspace.example.org/app/")
         page.locator("#analyze").click()
         assert (
             page.evaluate("window.opened.url")

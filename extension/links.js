@@ -38,7 +38,7 @@ export function origin(value, local) {
   if (
     u.username ||
     u.password ||
-    u.pathname !== "/" ||
+    !["/", "/app", "/app/"].includes(u.pathname) ||
     u.search ||
     u.hash ||
     (local && !loopback) ||

@@ -2,11 +2,11 @@
 
 [Türkçe](#kurulum) · [English](#installation) · [Source](../extension/)
 
-**[Chrome / Edge · Eklentiyi indir / Download extension ZIP · v0.1.0](https://github.com/OFD16/opentube/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip)** · [Releases](https://github.com/OFD16/opentube/releases/tag/companion-v0.1.0)
+**[Chrome / Edge · Eklentiyi indir / Download extension ZIP · v0.1.1](https://github.com/OFD16/opentube/releases/download/companion-v0.1.1/OpenTube-Companion-0.1.1.zip)** · [Releases](https://github.com/OFD16/opentube/releases/tag/companion-v0.1.1)
 
 ## Kurulum
 
-1. [Eklenti ZIP dosyasını indir](https://github.com/OFD16/opentube/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip) ve arşivi aç. Kod katkısı yapacaksan klonladığın depoyu kullan.
+1. [Eklenti ZIP dosyasını indir](https://github.com/OFD16/opentube/releases/download/companion-v0.1.1/OpenTube-Companion-0.1.1.zip) ve arşivi aç. Kod katkısı yapacaksan klonladığın depoyu kullan.
 2. Chrome’da `chrome://extensions`, Edge’de `edge://extensions` aç. Geliştirici modunu etkinleştir. Paketlenmemiş öğe yükle ile manifest.json dosyasını içeren **extension** klasörünü seç. Eklentiyi araç çubuğuna sabitle.
 3. Bir YouTube videosunda, Shorts veya canlı yayın sayfasında eklentiyi aç. Üç profilin adresi ayrı saklanır.
 
@@ -14,9 +14,9 @@
 | --- | --- |
 | Bu bilgisayar | Community için http://localhost:3000 veya tanıtım önizlemesi için http://localhost:3004 |
 | Kendi sunucum | Kendi OpenTube kurulumunun HTTPS kök adresi |
-| OpenTube hesabım | Hesabının bulunduğu hizmetin yöneticisinin verdiği HTTPS kök adresi. Henüz varsayılan bir hizmet adresi yok. |
+| OpenTube hesabım | Varsayılan adres https://opentube.com.tr. https://opentube.com.tr/app/ adresi de kabul edilir. |
 
-4. Adrese /app/ veya parola ekleme. Adresi kaydet ve hesabı aç ile hedefi doğrula. Hesaplı kurulumda yalnızca açılan güvenilir sitede giriş yap. Community oturum istemez.
+4. Kök adresi veya /app/ bağlantısını kullan. Parola, sorgu veya davet kodu ekleme. Adresi kaydet ve hesabı aç ile hedefi doğrula. Hesaplı kurulumda yalnızca açılan güvenilir sitede giriş yap. Community oturum istemez.
 5. Videoyu analiz et ile ayrı pencerede yorumlar açılır. Oturum kapalıysa giriş sonrası aynı video açılır. Yorum veya ayrıntı görünümünde elle yenileme ve görünürken iki dakikada bir yenileme bulunur. Bu periyodik kontrol canlı sohbet akışını toplamaz. Başka video için tekrar eklentiyi aç.
 6. Altyazı sekmesini aç, kaynak altyazıyı ve varsa YouTube çevirisini seç. İlk 2.000 bölümün zamanları, kelimeleri ve soruları seçilen metin üzerinden hesaplanır. AI önerileri için ayrıca sağlayıcı yapılandır. Otomatik altyazı ve çeviriler hata içerebilir. Dublaj sesi alınmaz.
 
@@ -24,9 +24,9 @@ Eklenti, tıklayınca etkin sekmenin adresine ve başlığına erişir. Adres ve
 
 ## Installation
 
-1. [Download the extension ZIP](https://github.com/OFD16/opentube/releases/download/companion-v0.1.0/OpenTube-Companion-0.1.0.zip) and extract it, or use a local checkout.
+1. [Download the extension ZIP](https://github.com/OFD16/opentube/releases/download/companion-v0.1.1/OpenTube-Companion-0.1.1.zip) and extract it, or use a local checkout.
 2. In Chrome open `chrome://extensions`. In Edge open `edge://extensions`. Enable Developer mode and choose Load unpacked. Select the **extension** directory containing manifest.json. Pin the action.
-3. On a YouTube watch, Shorts or live video, select the action. The three profiles store distinct addresses. Use http://localhost:3000 for local Community or http://localhost:3004 for the site preview. Self-hosted and hosted account profiles accept a trusted HTTPS origin from your administrator. There is no preset public service. Omit paths, credentials and query strings.
+3. On a YouTube watch, Shorts or live video, select the action. The three profiles store distinct addresses. Use http://localhost:3000 for local Community or http://localhost:3004 for the site preview. Self-hosted and hosted account profiles accept a trusted HTTPS origin from your administrator. The hosted profile defaults to https://opentube.com.tr. The optional /app/ path is accepted. Omit credentials, query strings and fragments.
 4. Save the address and open the account to verify the destination. Sign in only on the trusted site. Community requires no login. Analyze video opens a separate window with comments. A hosted sign-in preserves the selected video.
 5. Refresh comments or details manually or enable the two-minute timer while visible. This polls the selected view. It does not stream live chat. Open the action again to analyze a different video.
 6. In Transcript choose an uploaded or generated track and an available YouTube translation. The first 2,000 segments retain timestamps. Metrics use the selected text. AI suggestions require a configured provider. Automated captions and translations can contain errors. Dubbed audio is outside this feature.

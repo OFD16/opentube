@@ -28,3 +28,22 @@ for (const value of [
 assert.throws(() => origin("https://example.test", true));
 assert.equal(origin("http://localhost:3004/", true), "http://localhost:3004");
 assert.equal(origin("https://example.test/", false), "https://example.test");
+
+for (const path of ["/app", "/app/"]) {
+  assert.equal(
+    origin("https://opentube.com.tr" + path, false),
+    "https://opentube.com.tr",
+  );
+  assert.equal(
+    origin("http://localhost:3000" + path, true),
+    "http://localhost:3000",
+  );
+}
+for (const path of [
+  "/app/?token=test",
+  "/app/#invite=test",
+  "/app/admin",
+  "/mcp",
+]) {
+  assert.throws(() => origin("https://opentube.com.tr" + path, false));
+}
