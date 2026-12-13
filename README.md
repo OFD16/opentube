@@ -85,6 +85,10 @@ docker compose -f compose.yaml -f compose.speech.yaml up -d --build --wait
 
 The directory is mounted read-only. Use Media analysis and enable transcription before choosing a video. CPU transcription reads the first 120 seconds of audio. Source deployments can set OPENTUBE_WHISPER_DIR and start with `uv run --extra speech uvicorn apps.api.main:app --host 127.0.0.1 --port 3000`. For source OCR put Tesseract and the desired language data on the host PATH. Speech and OCR failures leave basic measurements available.
 
+## Remote MCP
+
+Hosted accounts with HTTPS and OPENTUBE_PUBLIC_HOST expose a read-only Streamable HTTP endpoint at `https://your-host/mcp`. Copy the URL in Settings → MCP connections, sign in through the client and approve access. See the [connection guide](docs/GUIDE.md#mcp) for Gemini, Claude, ChatGPT and Codex.
+
 ## Using the app
 
 - Search a public channel by handle or URL. Select Videos or Shorts and the maximum number of entries. A cancelled scan discards its results. Requests already in progress can still finish on the network.

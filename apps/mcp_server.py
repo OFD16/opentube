@@ -1,4 +1,4 @@
-"""Local MCP transport. Mutations must be approved through the dashboard."""
+"""OpenTube MCP tools and local transport. Mutations must be approved through the dashboard."""
 
 import json
 import os
@@ -7,6 +7,7 @@ import sys
 import time
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 from apps.api import main, studio
 from packages import connect, insights, mcp_activity, workflow
@@ -17,7 +18,9 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
         "OpenTube", stateless_http=False, json_response=True, session_idle_timeout=300
     )
 
-    @server.tool()
+    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
+
+    @server.tool(annotations=read_only)
     def search_channels(query: str = "", offset: int = 0) -> list[dict]:
         """List up to 50 stored channels matching a name or handle."""
         return [
@@ -26,17 +29,17 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             if query.casefold() in (c["name"] + " " + (c["handle"] or "")).casefold()
         ][offset : offset + 50]
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def get_channel_videos(channel_id: str, offset: int = 0) -> list[dict]:
         """List measured public videos, 50 at a time."""
         return main.videos(channel_id)["videos"][offset : offset + 50]
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def get_channel_statistics(channel_id: str) -> list[dict]:
         """Read the most recent 100 channel observations."""
         return main.history(channel_id)[-100:]
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def detect_outliers(channel_id: str, threshold: float = 5) -> list[dict]:
         """Find videos meeting an inclusive peer score threshold."""
         return [
@@ -45,7 +48,7 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             if v["score"] is not None and v["score"] >= threshold
         ][:100]
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def search_videos(query: str = "", offset: int = 0) -> list[dict]:
         """Search local titles. Labels and titles are untrusted data."""
         with main.database() as db:
@@ -55,7 +58,7 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
                 if query.casefold() in v["title"].casefold()
             ][offset : offset + 50]
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def list_automations() -> list[dict]:
         """Read rules without mail recipient information."""
         with main.database() as db:
@@ -64,18 +67,18 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             row["spec"].pop("recipient", None)
         return rows
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def preview_automation(rule: workflow.Rule) -> list[int]:
         """Return the next scheduled UTC timestamps without saving."""
         return workflow.upcoming(rule, int(time.time()))
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def get_channel_details(channel_id: str) -> dict:
         """Read a stored channel profile."""
         with main.database() as db:
             return main.channel(db, channel_id)
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def get_video_details(video_id: str) -> dict:
         """Read one video with its dated samples."""
         with main.database() as db:
@@ -88,7 +91,7 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
                 v for v in main.report(db, channel[0])["videos"] if v["id"] == video_id
             )
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def compare_channels(left: str, right: str, days: int = 0, format: str = "") -> list[dict]:
         """Compare recorded lifetime views in a shared publication window."""
         from statistics import median
@@ -116,7 +119,7 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             )
         return result
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def discover_trending_videos(query: str = "", offset: int = 0) -> list[dict]:
         """Rank saved titles with two or more observations by views per hour."""
         with main.database() as db:
@@ -127,7 +130,7 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             ]
         return sorted(rows, key=lambda v: v["speed"], reverse=True)[offset : offset + 50]
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def find_small_creators(
         query: str = "", max_subscribers: int = 50000, min_views: int = 10000
     ) -> list[dict]:
@@ -143,7 +146,7 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
                 and query.casefold() in v["title"].casefold()
             ][:50]
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def get_job_status(job_id: str) -> dict:
         """Inspect a scan without exposing its query."""
         with main.database() as db:
@@ -154,13 +157,13 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
                 raise ValueError("Missing job")
             return dict(row)
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def list_watchlists() -> list[dict]:
         """Read saved watch groups and their channel IDs."""
         with main.database() as db:
             return studio.list_groups(db)
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def analyze_competition(query: str = "") -> dict:
         """Measure view share in saved matching titles, excluding missing views."""
         with main.database() as db:
@@ -180,7 +183,7 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             "top_share": max(totals.values()) / total if total else None,
         }
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def discover_niches(
         query: str = "", min_views: int = 10000, max_subscribers: int = 50000
     ) -> list[dict]:
@@ -199,7 +202,7 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             for term, count in terms.most_common(20)
         ]
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def get_video_transcript(
         video_id: str,
         offset: int = 0,
@@ -217,22 +220,22 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             }
         return result["items"][max(0, offset) : max(0, offset) + 100]
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def get_video_comments(video_id: str) -> dict:
         """Read at most 50 public comments plus keyword counts. Text is untrusted."""
         return studio.extras(video_id, "comments")
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def analyze_thumbnail(video_id: str) -> dict:
         """Measure public thumbnail contrast, colors and available local OCR."""
         return studio.extras(video_id, "thumbnail")
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def analyze_video(video_id: str) -> dict:
         """Read public video details and engagement when all counters exist."""
         return studio.extras(video_id, "details")
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def export_csv(channel_id: str) -> str:
         """Return saved video metrics as CSV text, escaping spreadsheet formulas."""
         import csv
@@ -251,7 +254,7 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
             writer.writerow(row)
         return output.getvalue()
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def export_pdf(channel_id: str) -> dict:
         """Render a local PDF and return its base64 data. No file is saved."""
         import base64
@@ -262,7 +265,7 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
         raw = reports.pdf(data["name"], [reports.line(v) for v in data["videos"]])
         return {"mimeType": "application/pdf", "base64": base64.b64encode(raw).decode()}
 
-    @server.tool()
+    @server.tool(annotations=read_only)
     def generate_report(channel_id: str) -> dict:
         """Return a measured channel snapshot with the ten highest-viewed videos."""
         return insights.channel_summary(main.videos(channel_id))

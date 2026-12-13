@@ -487,6 +487,8 @@ def live(body: Scan, enrich: bool = False):
 
 @router.get("/mcp/sessions")
 def sessions(request: Request):
+    if request.app.state.api.public_host:
+        return {"supported":False,"sessions":[],"remote":True}
     return mcp_activity.overview(request.app.state.api.folder)
 
 

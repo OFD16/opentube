@@ -675,16 +675,49 @@ function Guide() {
       "mcp",
       english ? "Connect an agent via MCP" : "MCP ile ajan bağlantısı",
       <>
+        <h3>
+          {english
+            ? "Remote MCP · Hosted accounts"
+            : "Uzak MCP · Hesaplı sürüm"}
+        </h3>
         <p>
           {english
-            ? "External MCP connections work with local Community. Run docker compose ps in the project folder. Replace opentube-opentube-1 below with your container name. The client needs Docker access."
-            : "Harici MCP bağlantısı yerel Community sürümüyle çalışır. Proje dizininde docker compose ps çalıştır. Aşağıdaki örneklerde opentube-opentube-1 yerine kendi konteyner adını kullan. İstemci Docker’a erişebilmelidir."}
+            ? "Copy your server address in Settings → MCP connections. Add the URL to Gemini Connected Apps, Claude Connectors or ChatGPT Apps in developer mode. Select Streamable HTTP and OAuth when prompted."
+            : "Ayarlar → MCP bağlantıları bölümünden sunucu adresini kopyala. Gemini’de Bağlı Uygulamalar, Claude’da Bağlayıcılar veya ChatGPT’de geliştirici modundaki Uygulamalar bölümüne ekle. Sorulduğunda Streamable HTTP ve OAuth seç."}
+        </p>
+        <CopyBox
+          text={
+            (location.protocol === "https:"
+              ? location.origin
+              : "https://opentube.com.tr") + "/mcp"
+          }
+        />
+        <h3>Codex CLI · OAuth</h3>
+        <CopyBox
+          text={
+            "codex mcp add opentube --url " +
+            (location.protocol === "https:"
+              ? location.origin
+              : "https://opentube.com.tr") +
+            "/mcp\ncodex mcp login opentube"
+          }
+        />
+        <p>
+          {english
+            ? "Sign in to OpenTube. Verify the account and callback host before approving read access. Revoke it in Settings. Self-hosted servers require HTTPS, secure cookies, account mode and OPENTUBE_PUBLIC_HOST."
+            : "OpenTube’a giriş yap. Hesabını ve geri dönüş adresini kontrol edip okuma izni ver. Erişimi Ayarlar’dan kaldırabilirsin. Kendi sunucunda HTTPS, güvenli çerezler, hesap modu ve OPENTUBE_PUBLIC_HOST gerekir."}
+        </p>
+        <h3>Community · Docker</h3>
+        <p>
+          {english
+            ? "Run docker compose ps in the project folder. Replace opentube-opentube-1 below with your container name. The client needs Docker access."
+            : "Proje dizininde docker compose ps çalıştır. Aşağıdaki örneklerde opentube-opentube-1 yerine kendi konteyner adını kullan. İstemci Docker’a erişebilmelidir."}
         </p>
         <h3>{english ? "Local HTTP connection" : "Yerel HTTP bağlantısı"}</h3>
         <p>
           {english
-            ? "Account mode uses internal chat tools and provides no external MCP URL. In a local Community source installation, set OPENTUBE_MCP_TOKEN to a random secret of at least 32 characters. Start the following process in the project's directory and leave it running."
-            : "Hesaplı sürümde sohbet araçları içeride çalışır. Harici MCP adresi sunulmaz. Yerel Community kaynak kurulumunda OPENTUBE_MCP_TOKEN değişkenine en az 32 karakterlik rastgele bir gizli değer ata. Proje dizininde aşağıdaki komutu çalıştır ve işlemi açık bırak."}
+            ? "In a local Community source installation, set OPENTUBE_MCP_TOKEN to a random secret of at least 32 characters. Start the following process in the project's directory and leave it running."
+            : "Yerel Community kaynak kurulumunda OPENTUBE_MCP_TOKEN değişkenine en az 32 karakterlik rastgele bir gizli değer ata. Proje dizininde aşağıdaki komutu çalıştır ve işlemi açık bırak."}
         </p>
         <CopyBox text="uv run python -m apps.mcp_server --http" />
         <p>

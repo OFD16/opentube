@@ -343,4 +343,9 @@ if os.getenv("OPENTUBE_LANDING") == "1":
         )
 
 
+if public_host:
+    from apps.api.remote_mcp import install
+
+    install(app, public_host)
+
 app.mount("/", StaticFiles(directory="apps/web/dist", html=True, check_dir=False))

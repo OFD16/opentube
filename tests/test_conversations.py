@@ -175,7 +175,7 @@ def test_mcp_help_uses_packaged_docs_without_tools(chat):
     docs = calls[0][1]["documentation"]
     assert docs["link"] == "/rehber/#mcp"
     assert "http://127.0.0.1:3030/mcp" in docs["sections"]["MCP"]
-    assert "Hosted accounts have no external MCP URL" in calls[0][2]["instruction"]
+    assert "No public MCP URL is configured" in calls[0][2]["instruction"]
     assert "Markdown" in calls[0][2]["instruction"]
     client.post(
         "conversations", json=dict(body, thread=result["thread"], text="JSON örneği?")

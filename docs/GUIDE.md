@@ -59,7 +59,13 @@ Attach one file per message. Images are resized to JPEG and require a vision-cap
 
 ## MCP
 
-[Open the MCP connection guide](https://opentube.com.tr/rehber/#mcp). Hosted accounts use the assistant's internal workspace tools and have no external MCP URL. Community clients using stdio need no URL. For Streamable HTTP on the same computer, set OPENTUBE_MCP_TOKEN to a random secret of at least 32 characters, then start the server from the source checkout.
+[Open the MCP connection guide](https://opentube.com.tr/rehber/#mcp). For a hosted account open **Settings → MCP connections** and copy the Streamable HTTP URL, for example `https://opentube.com.tr/mcp`. Paste it into Gemini Connected Apps, Claude Custom Connectors, ChatGPT Apps (developer mode) or a compatible OAuth client. For Codex CLI use `codex mcp add opentube --url https://opentube.com.tr/mcp` and `codex mcp login opentube`. Replace the host for your deployment. Sign in to OpenTube in the browser, check the callback host and account, then grant read access. Revoke individual connections in Settings. Each grant allows 23 read tools within one account. Availability and menus depend on the client and plan.
+
+Hosting requires OPENTUBE_ACCOUNTS=1, OPENTUBE_SECURE_COOKIE=1 and OPENTUBE_PUBLIC_HOST set to the bare HTTPS hostname. Proxy /mcp, /.well-known/*, /authorize, /register, /token and /revoke to the web service on its usual port. Preserve Authorization and Host. An unauthenticated MCP request should return HTTP 401 with a Bearer challenge. Do not put an HTML challenge or a second sign-in gateway in front of discovery and token routes.
+
+**Local connection**
+
+ Community clients using stdio need no URL. For Streamable HTTP on the same computer, set OPENTUBE_MCP_TOKEN to a random secret of at least 32 characters, then start the server from the source checkout.
 
 ```sh
 uv run python -m apps.mcp_server --http
@@ -84,7 +90,7 @@ The default stdio server exposes read-only tools. Public transcript, details, th
 
 This local endpoint does not provide remote TLS termination or OAuth. External checks on Windows used MCP Inspector 2.19.0 to call generate_report over stdio and list 23 read-only tools over authenticated HTTP. MCPorter called detect_outliers over stdio. Use an absolute project directory as shown above when your client starts outside the repository. These checks used synthetic channel data.
 
-The send_report tool requires both write and delivery scopes. It proposes a PDF for the saved recipient. Review the address and report in Settings before approval. Changed snapshots or recipients invalidate the request. Delivery consumes approval before contacting SMTP. Check delivery status before retrying after a network error. Use MCP with the Community workspace only.
+The send_report tool requires both write and delivery scopes. It proposes a PDF for the saved recipient. Review the address and report in Settings before approval. Changed snapshots or recipients invalidate the request. Delivery consumes approval before contacting SMTP. Check delivery status before retrying after a network error. These optional write permissions are exclusive to Community.
 
 ### MCP client setup and compatibility
 

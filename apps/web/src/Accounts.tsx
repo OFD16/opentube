@@ -1,3 +1,4 @@
+import { Consent } from "./McpSessions";
 import { useState, useEffect, type ReactNode } from "react";
 import { LogOut, Play } from "lucide-react";
 import { translate, type Lang } from "./studioText";
@@ -47,6 +48,16 @@ export function Accounts({
       window.removeEventListener("focus", check);
     };
   }, []);
+  const ticket = /^#mcp=([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1];
+  if (ticket && session?.user)
+    return (
+      <Consent
+        key={ticket}
+        account={session.user.email}
+        lang={lang}
+        ticket={ticket}
+      />
+    );
   if (session?.mode === "community" || session?.user)
     return <>{children(session.user?.email, session.user?.canInvite)}</>;
   if (!session && !error) return null;

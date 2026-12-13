@@ -26,8 +26,8 @@ export const text = {
     "Refreshes every 5 seconds. Clients report their names and versions. In-app chat is excluded.",
   ],
   mcpCommunity: [
-    "Harici MCP bağlantıları yalnızca tek kullanıcılı Community sürümünde kullanılabilir.",
-    "External MCP connections are available only in the single-user Community edition.",
+    "Uzak MCP için sunucuda HTTPS ve OPENTUBE_PUBLIC_HOST ayarlanmalı.",
+    "Remote MCP requires HTTPS and OPENTUBE_PUBLIC_HOST on the server.",
   ],
   mcpError: [
     "Bağlantı listesi alınamadı. Tekrar dene.",
