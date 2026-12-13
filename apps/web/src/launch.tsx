@@ -593,6 +593,12 @@ function Guide() {
             ? "and add channels from the suggestions or the search bar. Click a channel in the ranking to view its videos. For a demo, choose Show sample channel and follow Atlas Films. To research another channel, enter its @handle or URL. Try a 5× threshold in Outliers."
             : "ve önerilerden veya arama çubuğundan kanal ekle. Videolar için sıralamadaki kanala tıkla. Demo için Örnek kanalı göster ile Atlas Films’i açıp takip edebilirsin. Kendi araştırman için bir kanalın @kullanıcıadını veya bağlantısını gir. Öne çıkanlar sekmesinde 5× eşiğini dene."}
         </p>
+        <h3>{english ? "Channel plan" : "Kanal planım"}</h3>
+        <p>
+          {english
+            ? "At signup or in Overview, enter up to five topics and three example channels. Compare leading videos, title keywords and cover ideas. Media analysis and video dialogs show a short brief. Public views cannot measure thumbnail CTR."
+            : "Kayıtta veya Genel Bakış’ta en fazla beş konu ve üç örnek kanal gir. Öne çıkan videoları, başlık kelimelerini ve kapak fikirlerini karşılaştır. Medya analizi ve video bilgi pencerelerinde kısa özeti incele. İzlenmeler kapak tıklanma oranını göstermez."}
+        </p>
         <h3>{english ? "What does 8.5× mean?" : "8,5× nasıl okunur?"}</h3>
         <p>
           {english
@@ -785,8 +791,8 @@ function Guide() {
         <CopyBox text="cd /app && .venv/bin/python -m apps.api.accounts grant-invites owner@example.com" />
         <p>
           {english
-            ? "Keep the invite code private. The homepage shows the tour and /app/ opens sign-in. Leave OPENTUBE_AI_ENDPOINTS empty for automatic access to public HTTPS providers on port 443. To restrict access, list exact base URLs separated by commas. For email, leave OPENTUBE_SMTP_HOST empty to allow public SMTP providers or list permitted hosts separated by commas. Back up data and encryption keys before updating."
-            : "Davet kodunu özel tut. Ana sayfada tanıtım, /app/ altında hesap girişi açılır. Herkese açık HTTPS sağlayıcılarına (port 443) otomatik bağlanmak için OPENTUBE_AI_ENDPOINTS boş kalabilir. Erişimi sınırlamak için temel adresleri virgülle ayır. Herkese açık SMTP servisleri için OPENTUBE_SMTP_HOST boş kalabilir. Kısıtlamak istersen izin verilen alan adlarını virgülle ayır. Güncellemeden önce verileri ve şifreleme anahtarlarını yedekle."}{" "}
+            ? "Forgot password sends a single-use 30-minute link to your registered address if email delivery is set up. Keep the invite code private. The homepage shows the tour and /app/ opens sign-in. Leave OPENTUBE_AI_ENDPOINTS empty for automatic access to public HTTPS providers on port 443. To restrict access, list exact base URLs separated by commas. For email, leave OPENTUBE_SMTP_HOST empty to allow public SMTP providers or list permitted hosts separated by commas. Back up data and encryption keys before updating."
+            : "E-posta gönderimi ayarlıysa Şifremi unuttum ile kayıtlı adresine 30 dakikalık tek kullanımlık bağlantı alabilirsin. Davet kodunu özel tut. Ana sayfada tanıtım, /app/ altında hesap girişi açılır. Herkese açık HTTPS sağlayıcılarına (port 443) otomatik bağlanmak için OPENTUBE_AI_ENDPOINTS boş kalabilir. Erişimi sınırlamak için temel adresleri virgülle ayır. Herkese açık SMTP servisleri için OPENTUBE_SMTP_HOST boş kalabilir. Kısıtlamak istersen izin verilen alan adlarını virgülle ayır. Güncellemeden önce verileri ve şifreleme anahtarlarını yedekle."}{" "}
           <a href={repo + "/blob/main/SECURITY.md"}>
             {english ? "Read the security notes ↗" : "Güvenlik notlarını oku ↗"}
           </a>

@@ -12,7 +12,7 @@ For private reporting, contact the repository owner directly. Omit keys, full pr
 
 ## Local account mode
 
-The accounts Compose file uses HTTP on loopback with Secure cookies disabled for that environment. Keep it on a trusted device. Cookies share a hostname across ports. Avoid running untrusted local services on that hostname. Registration accepts unverified email addresses. Use invite-only mode for shared machines. There is no automated password recovery.
+The accounts Compose file uses HTTP on loopback with Secure cookies disabled for that environment. Keep it on a trusted device. Cookies share a hostname across ports. Avoid running untrusted local services on that hostname. Registration accepts unverified email addresses. Use invite-only mode for shared machines. Password reset links expire in 30 minutes. A successful reset invalidates outstanding links, browser sessions and hosted MCP grants. Only the token digest is stored. Treat the sending SMTP server and its operator as trusted because they can see the link. Pin a shared sender on multi-user installations. Without a shared sender, custom hosts use the account’s own enabled SMTP profile, which someone with session access can change. See [recovery setup](docs/GUIDE.md#password-recovery).
 
 Each user has a separate SQLite directory and vault under a server-generated workspace ID. Passwords use Argon2id. Session tokens expire after 12 hours. Logout invalidates the token. Use DELETE /api/v1/auth/session?all_devices=true to revoke all sessions for the current account. The host operator has access to all volumes.
 

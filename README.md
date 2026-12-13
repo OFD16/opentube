@@ -71,6 +71,8 @@ docker compose -f compose.accounts.yaml up -d --build --wait
 
 Visit http://localhost:3002 and create an account with a password of at least 12 characters. This local configuration permits open registration. For invite-only access set OPENTUBE_SIGNUP=invite before starting Compose and issue a single-use code with `docker compose -f compose.accounts.yaml exec accounts .venv/bin/python -m apps.api.accounts invite`. Codes expire after 24 hours. Use `docker compose -f compose.accounts.yaml down` to stop while retaining both volumes. Account workspaces have separate storage from Community. The dashboard backup covers only the signed-in workspace. Back up the account registry, workspace data and vault volumes together while stopped for full recovery.
 
+[Set up password recovery](docs/GUIDE.md#password-recovery) before inviting users. For personalized recommendations, choose topics and example channels at signup or in Overview → Channel plan. [See how competitor samples and thumbnail notes work](docs/GUIDE.md#channel-plan).
+
 In account mode, leave OPENTUBE_AI_ENDPOINTS empty for public HTTPS model providers on port 443, including custom providers. Set it to a comma-separated list of trusted base URLs only if you want to restrict access to those exact addresses. Leave OPENTUBE_SMTP_HOST unset or empty for user-selected public SMTP servers. To restrict providers, set a comma-separated list of exact public hostnames. Use implicit TLS on ports 465 or 2465 and STARTTLS on 587, 2525 or 2587. Both sender and report recipient are required. See [security](SECURITY.md) before deployment. Run `uv run python tests/accounts_check.py` with Docker and Chromium for an isolated two-account check.
 
 Billing remains a TODO. A payment service can be connected later.

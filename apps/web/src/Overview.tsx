@@ -1,3 +1,4 @@
+import { Creator } from "./Creator";
 import { Spotlight } from "./Spotlight";
 import { useState } from "react";
 import {
@@ -227,6 +228,7 @@ export function Overview({
           </svg>
         </div>
       )}
+      <Creator lang={lang} add={add} loading={loading} />
       <Spotlight tr={tr} invite={invite} />
       <div className="overviewHeading">
         <h2>

@@ -694,3 +694,83 @@ def test_channel_depth(tmp_path):
             page.get_by_text("1 yeni video eklendi").wait_for()
             assert page.evaluate("document.documentElement.scrollWidth") <= width
             page.close()
+
+
+def test_recovery_and_creator_brief(tmp_path, monkeypatch):
+    import secrets
+
+    monkeypatch.setenv("OPENTUBE_ACCOUNTS", "1")
+    monkeypatch.setenv("OPENTUBE_SIGNUP", "open")
+    monkeypatch.setenv("OPENTUBE_SECURE_COOKIE", "0")
+    monkeypatch.setenv("OPENTUBE_WORKER", "0")
+    monkeypatch.setenv("OPENTUBE_VAULT", str(tmp_path / "vault"))
+    with sync_playwright() as pw, server(tmp_path) as url:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        page = browser.new_page(viewport={"width": 390, "height": 840})
+        page.set_default_timeout(6000)
+        page.goto(url + "/app/")
+        page.get_by_text("Şifremi unuttum").click()
+        page.locator("input[name=email]").fill("unknown@example.org")
+        page.locator(".access .primary").click()
+        expect(page.get_by_role("status")).to_contain_text("30 dakika")
+        page.goto(url + "/app/?reset=1#reset=" + secrets.token_urlsafe(32))
+        expect(page.get_by_text("Yeni şifreyi tekrarla")).to_be_visible()
+        assert "#" not in page.url
+        page.locator("[name=password]").fill(secrets.token_urlsafe(24))
+        page.locator("[name=confirm]").fill(secrets.token_urlsafe(24))
+        page.locator(".access .primary").click()
+        expect(page.get_by_role("alert")).to_contain_text("eşleşmiyor")
+        page.get_by_text("Girişe dön").click()
+        page.locator(".access .switch").first.click()
+        page.locator(".access summary").click()
+        expect(page.locator("input[name=examples]")).to_be_visible()
+        page.locator("input[name=email]").fill("person@example.org")
+        page.locator("input[name=password]").fill(secrets.token_urlsafe(24))
+        page.route(
+            "**/api/v1/creator",
+            lambda route: route.fulfill(
+                json={
+                    "goal": {"examples": "@coffee", "keywords": "espresso", "lang": "tr"},
+                    "started": 1700000000,
+                    "pending": False,
+                    "result": {
+                        "failed": [],
+                        "groups": [
+                            {
+                                "name": "Coffee",
+                                "example": True,
+                                "id": "abc",
+                                "videos": [
+                                    {
+                                        "id": "abcdefghij0",
+                                        "title": "Espresso nasıl yapılır?",
+                                        "views": 1100,
+                                    },
+                                    {
+                                        "id": "abcdefghij1",
+                                        "title": "3 Espresso hatası",
+                                        "views": 4000,
+                                    },
+                                    {"id": "abcdefghij2", "title": "Kahve", "views": 500},
+                                ],
+                            }
+                        ],
+                    },
+                }
+            ),
+        )
+        page.route(
+            "**/videos/abcdefghij1/thumbnail",
+            lambda r: r.fulfill(
+                json={"contrast": 65, "colors": ["#ff0000"], "ocr": "ESPRESSO"}
+            ),
+        )
+        page.route("https://i.ytimg.com/**", lambda r: r.abort())
+        page.locator(".access .primary").click()
+        brief = page.locator(".creator .brief")
+        expect(brief).to_contain_text("Belirgin açık-koyu farkı")
+        expect(brief).to_contain_text("espresso ×2")
+        expect(brief).to_contain_text("3 Espresso hatası")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        browser.close()

@@ -1,3 +1,4 @@
+import { Brief } from "./Brief";
 import { AssistantProvider, ChatDock } from "./Assistant";
 import {
   WatchGroups,
@@ -1175,9 +1176,21 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
                 {translate(lang)("speed")}
               </p>
             )}
-            <p>{t.rule}</p>
+            <details>
+              <summary>{t.score}</summary>
+              <p>{t.rule}</p>
+            </details>
+            {detail.id.startsWith("csv-") && (
+              <Brief rows={videos} chosen={detail} tr={lang === "tr"} />
+            )}
             {!detail.id.startsWith("csv-") && (
-              <Inspector key={detail.id} lang={lang} id={detail.id} />
+              <Inspector
+                key={detail.id}
+                lang={lang}
+                id={detail.id}
+                title={detail.title}
+                channel={c}
+              />
             )}
             <p>
               {t.updated} · {new Date(detail.captured).toLocaleString(lang)}

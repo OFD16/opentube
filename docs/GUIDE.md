@@ -16,6 +16,28 @@ Save a host, port, TLS mode, sender and recipient in Settings. Enable the profil
 
 The password is never returned to the browser. A blank secret preserves the old credential only when its connection identity is unchanged. Delete the profile to remove it. The encrypted local vault is excluded from database backups. The key is in the vault directory by default. Restrict access to that directory. Delivery after a timeout may be uncertain. Manual retries may duplicate messages.
 
+## Password recovery
+
+In account mode select **Forgot password** at /app/. The link works once within 30 minutes. Use at least 12 characters and sign in again. Success revokes previous browser sessions and hosted MCP grants. The request response is identical for unknown addresses and mail delivery failures. Community mode has no account password.
+
+To reuse one trusted sender across accounts, enable and test SMTP in the operator’s settings. In the deployed app container run the following command with the operator’s registered address.
+
+```sh
+cd /app && .venv/bin/python -m apps.api.accounts smtp-owner owner@example.org
+```
+
+Copy the printed OPENTUBE_RESET_SMTP_OWNER assignment into Dokploy Environment and redeploy. It identifies a workspace, never the password. Preserve the vault and data volumes. The recipient is always the registered address, even when the SMTP profile has a different report recipient. Use a trusted operator account because its SMTP changes affect recovery for everyone.
+
+On opentube.com.tr the shared profile must use smtp.resend.com. Personal SMTP is never used there. Alternatively supply OPENTUBE_RESEND_API_KEY as a server secret. This takes precedence over the saved profile. OPENTUBE_RESET_FROM defaults to info@opentube.com.tr on that domain. Set a verified sender explicitly for other domains. If OPENTUBE_SMTP_HOST restricts outbound delivery, include the sender host.
+
+On other hosts without either central setting, recovery uses the target account’s own enabled SMTP connection. Users without one cannot receive a reset email. Configure a central sender before opening registration. Public links use HTTPS and OPENTUBE_PUBLIC_HOST. Loopback links default to http://localhost:3002 and respect OPENTUBE_ACCOUNTS_PORT. Verify delivery on a test account you control. Check server logs for Password reset delivery failed if nothing arrives.
+
+## Channel plan
+
+At signup or in Overview choose up to five topics and three example channel handles or URLs, separated by commas. Saving starts a YouTube lookup. It samples up to 12 recent uploads per example plus a search of up to 20 videos. When only examples are given, repeated title terms guide discovery. The dashboard shows up to six channels and their peak sampled views. Refresh to repeat the lookup or delete the plan to clear the saved results. Add a channel explicitly to include it in tracked statistics.
+
+Media analysis and video dialogs show the most viewed measured sample in the same format when available, its current cover, title patterns and words from up to five leading titles. The median here uses the displayed sample, unlike age-adjusted outlier scores. The cover colors, tonal spread and optional OCR describe the current image. They do not measure historical impressions or CTR. A standalone URL has no channel comparison. Title and cover experiments are rule-based suggestions. Expand Metrics and raw data to inspect source values.
+
 ## Comment analysis and AI
 
 Open a video and choose Comments to inspect up to 50 accessible comments. In Media analysis, paste up to 100 comments, one per line, for local processing. Select a word or tone to filter the sample. Turkish and English word lists estimate sentiment, requests, questions and complaints. A comment may match several signals. Sarcasm and ambiguous phrasing can be misclassified.

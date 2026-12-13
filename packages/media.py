@@ -328,12 +328,14 @@ def extras(vid, kind, source="", target=""):
         }
     ) as dl:
         result = dl.extract_info("https://www.youtube.com/watch?v=" + vid, download=False)
-    return language(
+    analysis = language(
         [
             {"text": c["text"], "comment": c.get("id")}
             for c in (result.get("comments") or [])[:50]
         ]
     )
+
+    return {**analysis, "title": (result.get("title") or "")[:250]}
 
 
 def metrics(v):
@@ -344,6 +346,7 @@ def metrics(v):
         else None
     )
     return {
+        "title": (v.get("title") or "")[:250],
         "description": (v.get("description") or "")[:8000],
         "views": views,
         "likes": likes,

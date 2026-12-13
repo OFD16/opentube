@@ -396,3 +396,129 @@ def test_automatic_ai_connections(hosted, monkeypatch):
     assert hosted.post(path).status_code == 403
     assert hosted.put("settings", json=cfg).status_code == 403
     assert len(calls) == 2
+
+
+def test_password_recovery(hosted, monkeypatch):
+    from packages import connect, tenancy
+
+    monkeypatch.setattr(main, "public_host", "opentube.com.tr")
+    monkeypatch.delenv("OPENTUBE_RESEND_API_KEY", raising=False)
+    create(hosted, "owner@example.org")
+    with accounts.registry() as db:
+        owner = db.execute("SELECT id FROM accounts").fetchone()[0]
+    monkeypatch.setenv("OPENTUBE_RESET_SMTP_OWNER", owner)
+    with tenancy.workspace(owner):
+        connect.store(
+            connect.SMTP(
+                host="smtp.resend.com",
+                port=587,
+                security="STARTTLS",
+                username="resend",
+                secret=secrets.token_urlsafe(),
+                sender="info@opentube.com.tr",
+                recipient="reports@example.org",
+            )
+        )
+    creds = create(hosted, "guest@example.org")
+    sent = []
+    monkeypatch.setattr(
+        connect, "deliver", lambda cfg, subject, lines, link: sent.append((cfg, link))
+    )
+    anon = TestClient(main.app, base_url="https://testserver/api/v1/")
+
+    def forgot(email):
+        return anon.post("auth/password/forgot", json={"email": email})
+
+    assert (
+        forgot("unknown@example.org").json() == forgot(creds["email"]).json() == {"ok": True}
+    )
+    assert len(sent) == 1
+    cfg, url = sent[0]
+    assert cfg["recipient"] == creds["email"] and cfg["sender"] == "info@opentube.com.tr"
+    assert url.startswith("https://opentube.com.tr/app/#reset=")
+    token = url.split("=")[1]
+    data = dict(token=token, password=secrets.token_urlsafe(24))
+    with accounts.registry() as db:
+        assert db.execute("SELECT token FROM resets").fetchone()[0] == accounts.digest(token)
+    assert anon.post("auth/password/reset", json=data).is_success
+    assert hosted.get("channels").status_code == 401
+    assert anon.post("auth/password/reset", json=data).status_code == 400
+    assert anon.post("auth/login", json=creds).status_code == 401
+    assert anon.post("auth/login", json=dict(creds, password=data["password"])).is_success
+    forgot(creds["email"])
+    with accounts.registry() as db:
+        db.execute("UPDATE resets SET expires=0")
+    data["token"] = sent[-1][1].split("=")[1]
+    assert anon.post("auth/password/reset", json=data).status_code == 400
+    assert forgot(creds["email"]).is_success
+    assert forgot(creds["email"]).status_code == 429
+
+
+def test_recovery_routing(hosted, monkeypatch):
+    from packages import connect, tenancy
+
+    monkeypatch.delenv("OPENTUBE_RESEND_API_KEY", raising=False)
+    monkeypatch.delenv("OPENTUBE_RESET_SMTP_OWNER", raising=False)
+    monkeypatch.setattr(
+        connect,
+        "config",
+        lambda name: dict(
+            host="smtp.example.org",
+            sender=tenancy.current.get(),
+            recipient="other@example.org",
+        ),
+    )
+    cfg = accounts.recovery_sender("self.example.org", "self", "user@example.org")
+    assert cfg["sender"] == "self" and cfg["recipient"] == "user@example.org"
+    with pytest.raises(ValueError):
+        accounts.recovery_sender("opentube.com.tr", "self", "user@example.org")
+    monkeypatch.setenv("OPENTUBE_RESEND_API_KEY", secrets.token_urlsafe())
+    assert (
+        accounts.recovery_sender("opentube.com.tr", "self", "user@example.org")["host"]
+        == "smtp.resend.com"
+    )
+
+
+def test_creator_registration_and_isolation(hosted, monkeypatch):
+    from packages import collectors
+
+    def collect(url, limit, lang):
+        assert limit == 12 and lang == "tr"
+        return (
+            "channel",
+            "Coffee",
+            "@coffee",
+            100,
+            [("abcdefghij0", "Espresso", None, None, "video", 240)],
+        )
+
+    monkeypatch.setattr(collectors, "collect", collect)
+    monkeypatch.setattr(
+        collectors,
+        "search",
+        lambda query, lang: [
+            dict(id="abcdefghij1", channel_id="other", channel="Other", title=query, views=500)
+        ],
+    )
+    goal = {"keywords": "espresso, kahve", "examples": "@coffee", "lang": "tr"}
+    hosted.post(
+        "auth/register",
+        json=dict(
+            email="a@example.org",
+            password=secrets.token_urlsafe(24),
+            goal=goal,
+            invite=accounts.issue_invite(),
+        ),
+    ).raise_for_status()
+    plan = hosted.get("creator").json()
+    assert plan["goal"] == goal and not plan["pending"]
+    assert [g["name"] for g in plan["result"]["groups"]] == ["Coffee", "Other"]
+    assert hosted.get("channels").json() == []
+    bob = TestClient(main.app, base_url="https://testserver/api/v1/")
+    create(bob, "b@example.org")
+    assert bob.get("creator").json() is None
+    assert bob.put("creator", json={"examples": "http://example.com"}).status_code == 422
+    assert bob.put("creator", json=goal).is_success
+    assert bob.put("creator", json=goal).status_code == 429
+    assert hosted.delete("creator").is_success and hosted.get("creator").json() is None
+    assert bob.get("creator").json()["goal"] == goal

@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import FileResponse, JSONResponse, RedirectResponse
 
-from apps.api import accounts, conversations, studio
+from apps.api import accounts, conversations, creator, studio
 from packages import collectors, tenancy
 from packages.analytics import measure
 
@@ -23,12 +23,17 @@ api = sys.modules[__name__]
 app = FastAPI(title="OpenTube", lifespan=studio.lifetime)
 app.state.api = api
 app.include_router(accounts.router)
+app.include_router(creator.router)
 app.include_router(studio.router)
 app.include_router(conversations.router)
 
 
 @app.exception_handler(RequestValidationError)
 async def invalid(request, exc):
+    if request.url.path == "/api/v1/auth/register" and any(
+        "goal" in e["loc"] for e in exc.errors()
+    ):
+        return JSONResponse({"detail": "invalidGoal"}, status_code=422)
     if (
         request.url.path == "/api/v1/settings"
         and isinstance(exc.body, dict)
@@ -63,7 +68,14 @@ async def prevent_cross_origin(request, call_next):
     if (
         tenancy.hosted()
         and path.startswith("/api/")
-        and path not in {"/api/v1/auth/session", "/api/v1/auth/login", "/api/v1/auth/register"}
+        and path
+        not in {
+            "/api/v1/auth/session",
+            "/api/v1/auth/login",
+            "/api/v1/auth/register",
+            "/api/v1/auth/password/forgot",
+            "/api/v1/auth/password/reset",
+        }
     ):
         user = await run_in_threadpool(accounts.identity, request)
         if not user:

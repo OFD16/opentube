@@ -1,3 +1,4 @@
+import { Brief, ranked } from "./Brief";
 import { Invitations } from "./Invitations";
 import { McpSessions } from "./McpSessions";
 import { Profiles } from "./Providers";
@@ -973,7 +974,7 @@ type RecordRow = {
   flags?: string[];
   terms?: string[];
 };
-function Suggestions({
+export function Suggestions({
   lang,
   kind,
   rows,
@@ -1053,7 +1054,8 @@ function Suggestions({
     </details>
   );
 }
-type Analysis = {
+export type Analysis = {
+  title?: string;
   tracks?: { key: string; name: string; generated: boolean; code: string }[];
   targets?: { name: string; code: string }[];
   source?: string;
@@ -1100,6 +1102,7 @@ export function Inspector({
   channel?: Report;
 }) {
   const [kind, changeKind] = useState("");
+  const [sourceTitle, remember] = useState(title === id ? "" : title);
 
   const { task, status, busy, t, m } = useTask(lang);
   const [capabilities, cap] = useState<{ ocr: boolean; speech: boolean }>();
@@ -1132,6 +1135,7 @@ export function Inspector({
       const next = await call(
         "videos/" + encodeURIComponent(id!) + "/" + k + query,
       );
+      if (next.title) remember(next.title);
       set(next);
       stamp(new Date());
       filter("");
@@ -1184,6 +1188,35 @@ export function Inspector({
   });
   return (
     <div className="inspector">
+      {(id || result) && (
+        <Brief
+          rows={channel?.videos || []}
+          chosen={
+            channel?.videos.find((v) => v.id === id) ||
+            (id && sourceTitle
+              ? { id, title: sourceTitle, views: null }
+              : undefined)
+          }
+          id={id}
+          tr={lang === "tr"}
+          analysis={result}
+        />
+      )}
+      {id && sourceTitle && (
+        <Suggestions
+          key={id + sourceTitle}
+          kind="strategy"
+          lang={lang}
+          rows={[
+            { text: JSON.stringify({ selected: sourceTitle }) },
+            ...ranked(channel?.videos || [])
+              .slice(0, 8)
+              .map(({ title, views }) => ({
+                text: JSON.stringify({ title, views }),
+              })),
+          ]}
+        />
+      )}
       {id ? (
         <div className="controls">
           {["details", "transcript", "comments", "thumbnail"]
@@ -1367,79 +1400,90 @@ export function Inspector({
           {kind === "comments" && !result.items?.length && (
             <p>{t("noComments")}</p>
           )}
-          {result.description !== undefined && (
-            <>
-              <p style={{ whiteSpace: "pre-wrap" }}>{result.description}</p>
-              {(
-                [
-                  "views",
-                  "likes",
-                  "commentCount",
-                  "engagement",
-                  "language",
-                ] as const
-              ).map((key) => (
-                <p key={key}>
-                  {key === "views" ? m.views : t(key)} ·{" "}
-                  {result[key]?.toLocaleString(lang) ?? "—"}
-                </p>
-              ))}
-            </>
-          )}
-          {result.ocr != null && (
-            <p style={{ whiteSpace: "pre-wrap" }}>OCR · {result.ocr || "—"}</p>
-          )}
-          {result.wpm != null && (
-            <p>
-              {t("wpm")} · {result.wpm}
-            </p>
-          )}
-          {result.speech_error && <p>{t("speechError")}</p>}
-          {result.colors?.map((color) => (
-            <div
-              key={color}
-              style={{ borderLeft: "45px solid " + color, padding: 8 }}
-            >
-              {color}
-            </div>
-          ))}
-          {(
-            [
-              "words",
-              "questions",
-              "contrast",
-              "scenes",
-              "mean",
-              "silence",
-              "cuts",
-            ] as const
-          ).map(
-            (k) =>
-              result[k] != null && (
-                <p key={k}>
-                  {t(k)} ·{" "}
-                  {Array.isArray(result[k]) ? result[k].join(", ") : result[k]}
-                </p>
-              ),
-          )}
-          {result.windows && (
-            <p>
-              {t("cuts")} ·{" "}
-              {Object.entries(result.windows)
-                .map(([s, n]) => s + " s → " + n)
-                .join(" · ")}
-            </p>
-          )}
-          {result.keywords && (
-            <p>
-              {result.keywords
-                .map(([word, count]) => word + " (" + count + ")")
-                .join(" · ")}
-            </p>
-          )}
-          {!!result.cta?.length && (
-            <p>CTA · {result.cta.map((e) => e.text).join(" · ")}</p>
-          )}
+          <details>
+            <summary>
+              {lang === "tr"
+                ? "Ölçümler ve ham veriler"
+                : "Metrics and raw data"}
+            </summary>
+            {result.description !== undefined && (
+              <>
+                <p style={{ whiteSpace: "pre-wrap" }}>{result.description}</p>
+                {(
+                  [
+                    "views",
+                    "likes",
+                    "commentCount",
+                    "engagement",
+                    "language",
+                  ] as const
+                ).map((key) => (
+                  <p key={key}>
+                    {key === "views" ? m.views : t(key)} ·{" "}
+                    {result[key]?.toLocaleString(lang) ?? "—"}
+                  </p>
+                ))}
+              </>
+            )}
+            {result.ocr != null && (
+              <p style={{ whiteSpace: "pre-wrap" }}>
+                OCR · {result.ocr || "—"}
+              </p>
+            )}
+            {result.wpm != null && (
+              <p>
+                {t("wpm")} · {result.wpm}
+              </p>
+            )}
+            {result.speech_error && <p>{t("speechError")}</p>}
+            {result.colors?.map((color) => (
+              <div
+                key={color}
+                style={{ borderLeft: "45px solid " + color, padding: 8 }}
+              >
+                {color}
+              </div>
+            ))}
+            {(
+              [
+                "words",
+                "questions",
+                "contrast",
+                "scenes",
+                "mean",
+                "silence",
+                "cuts",
+              ] as const
+            ).map(
+              (k) =>
+                result[k] != null && (
+                  <p key={k}>
+                    {t(k)} ·{" "}
+                    {Array.isArray(result[k])
+                      ? result[k].join(", ")
+                      : result[k]}
+                  </p>
+                ),
+            )}
+            {result.windows && (
+              <p>
+                {t("cuts")} ·{" "}
+                {Object.entries(result.windows)
+                  .map(([s, n]) => s + " s → " + n)
+                  .join(" · ")}
+              </p>
+            )}
+            {result.keywords && (
+              <p>
+                {result.keywords
+                  .map(([word, count]) => word + " (" + count + ")")
+                  .join(" · ")}
+              </p>
+            )}
+            {!!result.cta?.length && (
+              <p>CTA · {result.cta.map((e) => e.text).join(" · ")}</p>
+            )}
+          </details>
           {result.items?.length ? (
             <Suggestions
               key={[

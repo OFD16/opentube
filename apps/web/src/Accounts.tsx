@@ -1,3 +1,5 @@
+import { Recovery } from "./Recovery";
+import { GoalFields, readGoal } from "./Creator";
 import { Consent } from "./McpSessions";
 import { useState, useEffect, type ReactNode } from "react";
 import { LogOut, Play } from "lucide-react";
@@ -12,6 +14,10 @@ export function Accounts({
 }: {
   children: (user?: string, canInvite?: boolean) => ReactNode;
 }) {
+  const [token] = useState(
+    () => /^#reset=([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1] || "",
+  );
+  const [recover, forgot] = useState(!!token);
   const [invite] = useState(
     () => /^#invite=([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1] || "",
   );
@@ -24,7 +30,7 @@ export function Accounts({
   );
   const t = translate(lang);
   useEffect(() => {
-    if (invite)
+    if (invite || token)
       history.replaceState(null, "", location.pathname + location.search);
     async function check() {
       try {
@@ -58,7 +64,7 @@ export function Accounts({
         ticket={ticket}
       />
     );
-  if (session?.mode === "community" || session?.user)
+  if (session?.mode === "community" || (!recover && session?.user))
     return <>{children(session.user?.email, session.user?.canInvite)}</>;
   if (!session && !error) return null;
   return (
@@ -80,90 +86,130 @@ export function Accounts({
             {lang === "tr" ? "EN" : "TR"}
           </button>
         </div>
-        <h1>{t(register ? "register" : "login")}</h1>
-        <p>{t("personalSpace")}</p>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const data = Object.fromEntries(new FormData(e.currentTarget));
-            setBusy(true);
-            setError("");
-            try {
-              const res = await fetch(
-                "/api/v1/auth/" + (register ? "register" : "login"),
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(data),
-                },
-              );
-              const body = await res.json();
-              if (!res.ok) {
-                setError(
-                  body.detail === "invalid" ? "invalidAccount" : body.detail,
-                );
-                return;
-              }
-              location.reload();
-            } catch {
-              setError("connection");
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <label>
-            {t("mailAddress")}
-            <input
-              autoComplete="email"
-              required
-              name="email"
-              type="email"
-              maxLength={254}
-            />
-          </label>
-          <label>
-            {t("password")}
-            <input
-              autoComplete={register ? "new-password" : "current-password"}
-              required
-              name="password"
-              minLength={12}
-              maxLength={256}
-              type="password"
-            />
-          </label>
-          {register && session?.mode === "invite" && (
-            <label>
-              {t("invite")}
-              <input
-                name="invite"
-                required
-                type="password"
-                autoComplete="off"
-                defaultValue={invite}
-              />
-            </label>
-          )}
-          {register && <small>{t("passwordHelp")}</small>}
-          {error && (
-            <p role="alert" className="error">
-              {t(error)}
-            </p>
-          )}
-          <button className="primary" disabled={busy || !session}>
-            {t(register ? "register" : "login")}
-          </button>
-        </form>
-        <button
-          className="switch"
-          onClick={() => {
-            setRegister(!register);
-            setError("");
-          }}
-        >
-          {t(register ? "login" : "register")}
-        </button>
+        {recover ? (
+          <Recovery
+            token={token}
+            tr={lang === "tr"}
+            back={() => (token ? location.reload() : forgot(false))}
+          />
+        ) : (
+          <>
+            <h1>{t(register ? "register" : "login")}</h1>
+            <p>{t("personalSpace")}</p>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const form = new FormData(e.currentTarget);
+                const goal = register ? readGoal(form, lang) : undefined;
+                const data = {
+                  email: form.get("email"),
+                  password: form.get("password"),
+                  invite: form.get("invite") || "",
+                  goal,
+                };
+                setBusy(true);
+                setError("");
+                try {
+                  const res = await fetch(
+                    "/api/v1/auth/" + (register ? "register" : "login"),
+                    {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(data),
+                    },
+                  );
+                  const body = await res.json();
+                  if (!res.ok) {
+                    setError(
+                      body.detail === "invalid"
+                        ? "invalidAccount"
+                        : body.detail,
+                    );
+                    return;
+                  }
+                  location.reload();
+                } catch {
+                  setError("connection");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <label>
+                {t("mailAddress")}
+                <input
+                  autoComplete="email"
+                  required
+                  name="email"
+                  type="email"
+                  maxLength={254}
+                />
+              </label>
+              <label>
+                {t("password")}
+                <input
+                  autoComplete={register ? "new-password" : "current-password"}
+                  required
+                  name="password"
+                  minLength={12}
+                  maxLength={256}
+                  type="password"
+                />
+              </label>
+              {register && session?.mode === "invite" && (
+                <label>
+                  {t("invite")}
+                  <input
+                    name="invite"
+                    required
+                    type="password"
+                    autoComplete="off"
+                    defaultValue={invite}
+                  />
+                </label>
+              )}
+              {register && (
+                <details>
+                  <summary>
+                    {lang === "tr"
+                      ? "Kanal hedefim (isteğe bağlı)"
+                      : "Channel goal (optional)"}
+                  </summary>
+                  <GoalFields tr={lang === "tr"} />
+                </details>
+              )}
+              {register && <small>{t("passwordHelp")}</small>}
+              {error && (
+                <p role="alert" className="error">
+                  {t(error)}
+                </p>
+              )}
+              <button className="primary" disabled={busy || !session}>
+                {t(register ? "register" : "login")}
+              </button>
+            </form>
+            <button
+              className="switch"
+              onClick={() => {
+                setRegister(!register);
+                setError("");
+              }}
+            >
+              {t(register ? "login" : "register")}
+            </button>
+            {!register && (
+              <button
+                className="switch"
+                onClick={() => {
+                  forgot(true);
+                  setError("");
+                }}
+              >
+                {lang === "tr" ? "Şifremi unuttum" : "Forgot password"}
+              </button>
+            )}
+          </>
+        )}
       </article>
     </main>
   );

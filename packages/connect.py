@@ -180,6 +180,10 @@ def mail(subject="", lines=None, attachment=None, recipient=None):
     cfg = config("smtp")
     if recipient and cfg["recipient"] != recipient:
         raise HTTPException(409, "smtp")
+    deliver(cfg, subject, lines, attachment)
+
+
+def deliver(cfg, subject, lines, attachment=None, link=None):
     context = ssl.create_default_context()
     addr = (cfg["host"], cfg["port"])
     if tenancy.hosted() and cfg["security"] not in ("TLS", "STARTTLS"):
@@ -200,10 +204,11 @@ def mail(subject="", lines=None, attachment=None, recipient=None):
             msg["From"] = cfg["sender"]
             msg["To"] = cfg["recipient"]
             msg["Subject"] = subject
-            msg.set_content("\n".join(lines))
+            msg.set_content("\n".join(lines + ([link] if link else [])))
             msg.add_alternative(
                 "<html><body>"
                 + "".join("<p>" + html.escape(line) + "</p>" for line in lines)
+                + (f'<a href="{html.escape(link)}">{html.escape(subject)}</a>' if link else "")
                 + "</body></html>",
                 subtype="html",
             )

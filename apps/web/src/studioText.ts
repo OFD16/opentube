@@ -151,7 +151,10 @@ export const text = {
   chatReady: ["Model etkin", "Model enabled"],
   send_report: ["PDF raporunu e-postayla gönder", "Email the PDF report"],
   approveMail: ["Onayla ve gönder", "Approve and send"],
-  strategyIdeas: ["Başlık ve açılış önerileri", "Title and opening ideas"],
+  strategyIdeas: [
+    "Yapay zekâ ile başlık ve kapak önerisi",
+    "AI title and cover ideas",
+  ],
   analyzeAI: ["Kaynaklı yapay zekâ analizi", "AI analysis with references"],
   addProfile: [
     "Önce ayarlardan bir model profili etkinleştir.",
@@ -194,6 +197,10 @@ export const text = {
   password: ["Parola", "Password"],
   invite: ["Davet kodu", "Invitation code"],
   passwordHelp: ["En az 12 karakter kullan.", "Use at least 12 characters."],
+  invalidGoal: [
+    "Kanal hedefini kontrol et. En fazla 5 konu ve 3 geçerli @kanal veya YouTube kanal adresi girebilirsin.",
+    "Check your goal. Enter up to 5 topics and 3 valid @handles or YouTube channel URLs.",
+  ],
   invalidAccount: [
     "E-posta adresini ve parolanı kontrol et.",
     "Check your email and password.",

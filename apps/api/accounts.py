@@ -1,6 +1,7 @@
 """Optional account control plane. Local Community installs do not require an account."""
 
 import hashlib
+import logging
 import os
 import secrets
 import sqlite3
@@ -12,9 +13,10 @@ from uuid import uuid4
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from cryptography.fernet import InvalidToken
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field, SecretStr
 
+from apps.api import creator
 from packages import connect, tenancy
 
 router = APIRouter(prefix="/api/v1/auth")
@@ -37,6 +39,7 @@ def registry():
         db.executescript("""
         PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,hash TEXT NOT NULL,created INTEGER);
+        CREATE TABLE IF NOT EXISTS resets(token TEXT PRIMARY KEY,owner TEXT REFERENCES accounts ON DELETE CASCADE,expires INTEGER);
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT REFERENCES accounts ON DELETE CASCADE,expires INTEGER);
         CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
         CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,expires INTEGER);
@@ -108,24 +111,28 @@ def identity(request):
 
 
 class Credentials(BaseModel):
+    goal: creator.Goal | None = None
     email: EmailStr
     password: SecretStr = Field(min_length=12, max_length=256)
     invite: str = Field(default="", max_length=128)
 
 
-def limit(request, email):
+def limit(request, email, purpose=""):
     now = int(time.time())
     with registry() as db:
         db.execute("DELETE FROM attempts WHERE expires<=?", (now,))
         db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
         db.execute("DELETE FROM invites WHERE expires<=?", (now,))
         for field, cap in [
-            (email, 10),
+            (email, 3 if purpose == "forgot" else 10),
             (request.client.host if request.client else "local", 60),
         ]:
             hits = db.execute(
                 "INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count",
-                (digest(field), now + 300),
+                (
+                    digest(purpose + "|" + field) if purpose else digest(field),
+                    now + 900 if purpose else now + 300,
+                ),
             ).fetchone()[0]
             if hits > cap:
                 raise HTTPException(429, "rateLimit")
@@ -306,8 +313,131 @@ def require_host():
         raise HTTPException(404, "disabled")
 
 
+class Forgot(BaseModel):
+    email: EmailStr
+    en: bool = False
+
+
+class Reset(BaseModel):
+    token: str = Field(pattern=r"^[a-zA-Z0-9_-]{43}$")
+    password: SecretStr = Field(min_length=12, max_length=256)
+
+
+def recovery_sender(host, owner, email):
+    official = host in {"opentube.com.tr", "www.opentube.com.tr"}
+    key = os.getenv("OPENTUBE_RESEND_API_KEY")
+    if key:
+        sender = os.getenv("OPENTUBE_RESET_FROM") or (
+            "info@opentube.com.tr" if official else ""
+        )
+        return connect.SMTP(
+            host="smtp.resend.com",
+            port=587,
+            security="STARTTLS",
+            username="resend",
+            secret=key,
+            sender=sender,
+            recipient=email,
+        ).model_dump()
+    shared = os.getenv("OPENTUBE_RESET_SMTP_OWNER", "").strip()
+    if official and not shared:
+        raise ValueError("missing shared sender")
+    with tenancy.workspace(shared or owner):
+        profile = connect.config("smtp")
+    if official and profile["host"].lower() != "smtp.resend.com":
+        raise ValueError("expected Resend")
+    return {**profile, "recipient": email}
+
+
+def send_recovery(host, email, en):
+    try:
+        with registry() as db:
+            account = db.execute(
+                "SELECT id,hash FROM accounts WHERE email=?", (email,)
+            ).fetchone()
+        if not account:
+            return
+        owner = account["id"]
+        cfg = recovery_sender(host, owner, email)
+        base = (
+            "https://" + host
+            if host
+            else "http://localhost:" + str(int(os.getenv("OPENTUBE_ACCOUNTS_PORT", "3002")))
+        )
+        token = secrets.token_urlsafe(32)
+        now = int(time.time())
+        with registry() as db:
+            db.execute("DELETE FROM resets WHERE expires<=?", (now,))
+            if not db.execute(
+                "INSERT INTO resets SELECT ?,id,? FROM accounts WHERE id=? AND hash=?",
+                (digest(token), now + 1800, owner, account["hash"]),
+            ).rowcount:
+                return
+        try:
+            connect.deliver(
+                cfg,
+                "Reset your OpenTube password" if en else "OpenTube şifreni sıfırla",
+                [
+                    "This link works once for 30 minutes. Ignore this email if you didn't request it."
+                    if en
+                    else "Bu bağlantı 30 dakika geçerli ve tek kullanımlık. Talep sana ait değilse bu e-postayı yok say."
+                ],
+                link=base + "/app/#reset=" + token,
+            )
+        except Exception:
+            with registry() as db:
+                db.execute("DELETE FROM resets WHERE token=?", (digest(token),))
+            raise
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "Password reset delivery failed (%s)", type(exc).__name__
+        )
+
+
+@router.post("/password/forgot")
+def forgot(body: Forgot, request: Request, background: BackgroundTasks):
+    require_host()
+    email = str(body.email).casefold()
+    limit(request, email, "forgot")
+    background.add_task(send_recovery, request.app.state.api.public_host, email, body.en)
+    return {"ok": True}
+
+
+@router.post("/password/reset")
+def reset(body: Reset, request: Request):
+    require_host()
+    token = digest(body.token)
+    limit(request, token, "reset")
+    with registry() as db:
+        if not db.execute(
+            "SELECT 1 FROM resets WHERE token=? AND expires>?", (token, int(time.time()))
+        ).fetchone():
+            raise HTTPException(400, "expired")
+        encoded = hasher.hash(body.password.get_secret_value())
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT owner FROM resets WHERE token=? AND expires>?", (token, int(time.time()))
+        ).fetchone()
+        if not row:
+            raise HTTPException(400, "expired")
+        owner = row["owner"]
+        db.execute("UPDATE accounts SET hash=? WHERE id=?", (encoded, owner))
+        for table in ("sessions", "resets", "mcp_requests", "mcp_grants"):
+            if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+            ).fetchone():
+                db.execute(f"DELETE FROM {table} WHERE owner=?", (owner,))
+    return {"ok": True}
+
+
 @router.post("/{action}")
-def account(action: str, body: Credentials, request: Request, response: Response):
+def account(
+    action: str,
+    body: Credentials,
+    request: Request,
+    response: Response,
+    background: BackgroundTasks,
+):
     require_host()
     if action not in ("login", "register"):
         raise HTTPException(404, "missing")
@@ -353,8 +483,23 @@ def account(action: str, body: Credentials, request: Request, response: Response
         db.execute(
             "DELETE FROM sessions WHERE token=?", (digest(request.cookies.get(cookie, "")),)
         )
+        if (
+            action == "login"
+            and not db.execute(
+                "SELECT 1 FROM accounts WHERE id=? AND hash=?", (key, row["hash"])
+            ).fetchone()
+        ):
+            raise HTTPException(401, "badLogin")
         db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), key, now + ttl))
         db.execute("DELETE FROM attempts WHERE bucket=?", (digest(email),))
+    if action == "register" and body.goal:
+        try:
+            with tenancy.workspace(key):
+                creator.save_plan(body.goal, request, background)
+        except Exception as exc:
+            logging.getLogger(__name__).warning(
+                "Optional creator setup failed (%s)", type(exc).__name__
+            )
     response.set_cookie(
         cookie,
         token,
@@ -387,7 +532,9 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["invite", "grant-invites", "revoke-invites"])
+    parser.add_argument(
+        "action", choices=["smtp-owner", "invite", "grant-invites", "revoke-invites"]
+    )
     parser.add_argument("email", nargs="?")
     args = parser.parse_args()
     if not tenancy.hosted():
@@ -397,6 +544,18 @@ if __name__ == "__main__":
     else:
         if not args.email:
             parser.error("Specify the email of an existing account")
+        if args.action == "smtp-owner":
+            with registry() as db:
+                account = db.execute(
+                    "SELECT id FROM accounts WHERE email=?", (args.email.strip().casefold(),)
+                ).fetchone()
+                if not account:
+                    parser.error("Unknown account")
+                with tenancy.workspace(account["id"]):
+                    if not connect.config("smtp", False).get("enabled"):
+                        parser.error("Enable SMTP in Settings first")
+                print("OPENTUBE_RESET_SMTP_OWNER=" + account["id"])
+            raise SystemExit
         try:
             manage_invites(args.email, args.action == "grant-invites")
         except ValueError as exc:
