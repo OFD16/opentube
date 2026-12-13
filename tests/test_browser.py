@@ -391,3 +391,55 @@ def test_provider_setup(tmp_path, monkeypatch):
         assert page.evaluate("document.documentElement.scrollWidth") <= 390
         page.screenshot(path="data/providers-mobile.png", full_page=True)
         browser.close()
+
+
+def test_product_tour(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENTUBE_LANDING", "1")
+    with sync_playwright() as pw, server(tmp_path) as url:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        for locale, lang in [("tr-TR", "tr"), ("en-US", "en")]:
+            page = browser.new_page(
+                locale=locale,
+                viewport={"width": 390, "height": 844},
+                permissions=["clipboard-read", "clipboard-write"],
+            )
+            page.goto(url)
+            expect(page.locator("html")).to_have_attribute("lang", lang)
+            page.locator(".ghost").click()
+            movie = "/launch/" + ("en/" if lang == "en" else "") + "opentube.mp4"
+            expect(page.locator("video")).to_have_attribute("src", movie)
+            assert (
+                page.request.get(url + movie, headers={"Range": "bytes=0-120"}).status == 206
+            )
+            page.keyboard.press("Escape")
+            expect(page.locator("dialog")).to_have_count(0)
+            page.locator(".switcher button").nth(2).click()
+            expect(page.locator(".capture img")).to_have_attribute(
+                "src", movie.replace("opentube.mp4", "comments.png")
+            )
+            page.locator(".promptChoices button").nth(2).click()
+            page.locator(".agents .copyBox button").click()
+            expect(page.locator(".agents .copyBox button")).to_have_text(
+                "Copied" if lang == "en" else "Kopyalandı"
+            )
+            assert "detect_outliers" in page.evaluate("navigator.clipboard.readText()")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.locator(".agents .under").click()
+            expect(page.locator("#mcp")).to_contain_text("codex mcp add")
+            page.locator("input").fill("mcp")
+            expect(page.locator("aside a")).to_have_count(1)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.locator(".language").click()
+            other = "en" if lang == "tr" else "tr"
+            expect(page.locator("html")).to_have_attribute("lang", other)
+            page.locator("header .logo").click()
+            expect(page.locator(".ghost")).to_contain_text(
+                "Watch film" if other == "en" else "Filmi izle"
+            )
+            page.locator(".mint").click()
+            expect(page.locator("tbody tr").first).to_contain_text(
+                "8.5×" if other == "en" else "8,5×"
+            )
+            page.close()
+        browser.close()

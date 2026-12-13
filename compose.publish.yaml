@@ -1,0 +1,44 @@
+name: opentube-publish
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      accounts:
+        condition: service_healthy
+    environment:
+      OPENTUBE_PUBLIC_HOST: "${OPENTUBE_PUBLIC_HOST:?Set OPENTUBE_PUBLIC_HOST to your hostname}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxy_config:/config
+  accounts:
+    build: .
+    restart: unless-stopped
+    command: [".venv/bin/uvicorn", "apps.api.main:app", "--host", "0.0.0.0", "--port", "3000", "--proxy-headers", "--forwarded-allow-ips=*"]
+    environment:
+      OPENTUBE_LANDING: "1"
+      OPENTUBE_ACCOUNTS: "1"
+      OPENTUBE_SIGNUP: "invite"
+      OPENTUBE_SECURE_COOKIE: "1"
+      OPENTUBE_PUBLIC_HOST: "${OPENTUBE_PUBLIC_HOST:?Set a hostname}"
+      OPENTUBE_AI_ENDPOINTS: "${OPENTUBE_AI_ENDPOINTS:-}"
+      OPENTUBE_SMTP_HOST: "${OPENTUBE_SMTP_HOST:-}"
+    volumes:
+      - account_data:/app/data
+      - account_vault:/app/.secrets
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health/ready')"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+volumes:
+  account_data:
+  account_vault:
+  certificates:
+  proxy_config:

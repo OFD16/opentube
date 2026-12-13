@@ -4,6 +4,25 @@ A self-hosted YouTube research dashboard. The interface supports Turkish and Eng
 
 OpenTube, YouTube kanallarını karşılaştırmak, öne çıkan videoları bulmak ve yorumları incelemek için yerel olarak çalışan bir araştırma aracıdır. Kişisel ve eğitim amaçlı ticari olmayan kullanımlar için lisans koşullarına göz atın.
 
+## Product tour and documentation
+
+Open [the tour](http://localhost:3000/tanitim/), [documentation and agent prompts](http://localhost:3000/rehber/), [agent notes](http://localhost:3000/llms.txt) or [the app](http://localhost:3000/app/) on a running local installation. Turkish and English share the language setting with the dashboard. See [film exports and render instructions](promo/README.md).
+
+For a separate loopback preview with the tour at the root, set OPENTUBE_PORT=3004 in your shell, then run the following command.
+
+```sh
+docker compose -p opentube-site-preview -f compose.yaml -f compose.preview.yaml up -d --build --wait
+```
+
+For a domain, keep Community private. Use the isolated invite-only accounts profile with a dedicated reverse proxy. Set OPENTUBE_PUBLIC_HOST to the plain domain name in .env, point DNS at the host and reserve ports 80 and 443. Review [security](SECURITY.md), provider allowlists and backup procedures first. Keep the backend port private. It trusts forwarded headers on the isolated Compose network.
+
+```sh
+docker compose -f compose.publish.yaml up --build -d --wait
+docker compose -f compose.publish.yaml exec accounts .venv/bin/python -m apps.api.accounts invite
+```
+
+Keep the invitation private. Verify HTTPS, sign-in, account isolation and restore procedures before inviting users. Source is available for use under [PolyForm Noncommercial](LICENSE).
+
 ## Start locally
 
 Use Python 3.12, uv and Node 24 with npm. Run from the repository root.

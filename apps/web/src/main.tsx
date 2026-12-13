@@ -334,12 +334,12 @@ function App({ user }: { user?: string }) {
     >
       <div className={menu ? "shell toggle" : "shell"}>
         <aside>
-          <div className="brand">
+          <a className="brand" href="/tanitim/" title="OpenTube">
             <b>
               <i />
             </b>
             <strong>OpenTube</strong>
-          </div>
+          </a>
           <nav>
             {[
               LayoutDashboard,

@@ -14,3 +14,5 @@ backups
 *.db
 *.pem
 *.key
+promo
+tools

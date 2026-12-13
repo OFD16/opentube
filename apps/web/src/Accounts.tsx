@@ -49,12 +49,12 @@ export function Accounts({
     <main className="access">
       <article>
         <div className="row">
-          <div className="brand">
+          <a className="brand" href="/tanitim/" title="OpenTube">
             <b>
               <Play size={17} fill="white" />
             </b>
             <strong>OpenTube</strong>
-          </div>
+          </a>
           <button
             onClick={() => {
               localStorage.lang = lang === "tr" ? "en" : "tr";

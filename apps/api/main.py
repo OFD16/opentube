@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import JSONResponse
+from starlette.responses import FileResponse, JSONResponse
 
 from apps.api import accounts, conversations, studio
 from packages import collectors, tenancy
@@ -57,16 +57,24 @@ async def prevent_cross_origin(request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Frame-Options"] = "DENY"
-    if path == "/" or path.endswith(".html"):
+    if path.endswith(("/", ".html")):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; img-src 'self' https://i.ytimg.com data: blob:; frame-src https://www.youtube-nocookie.com; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
     return response
 
 
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
-)
+hosts = ["localhost", "127.0.0.1", "testserver"]
+public_host = os.getenv("OPENTUBE_PUBLIC_HOST", "").strip().lower()
+if public_host:
+    if (
+        not tenancy.hosted()
+        or os.getenv("OPENTUBE_SECURE_COOKIE", "1") != "1"
+        or "*" in public_host
+    ):
+        raise RuntimeError("A public hostname requires account mode and secure cookies")
+    hosts.append(public_host)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 folder = Path(os.getenv("DATA_DIR", "data"))
 lock = Lock()
 sync_lock = Lock()
@@ -279,6 +287,20 @@ def delete(cid: str):
         channel(db, cid)
         db.execute("DELETE FROM channels WHERE id=?", (cid,))
     return live()
+
+
+@app.get("/app/", include_in_schema=False)
+def platform_page():
+    return FileResponse("apps/web/dist/index.html", headers={"Cache-Control": "no-cache"})
+
+
+if os.getenv("OPENTUBE_LANDING") == "1":
+
+    @app.get("/", include_in_schema=False)
+    def marketing_page():
+        return FileResponse(
+            "apps/web/dist/tanitim/index.html", headers={"Cache-Control": "no-cache"}
+        )
 
 
 app.mount("/", StaticFiles(directory="apps/web/dist", html=True, check_dir=False))
