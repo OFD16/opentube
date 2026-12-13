@@ -196,7 +196,7 @@ def test_public_origin_behind_http_proxy(hosted, monkeypatch):
 
 def test_manager_invites(hosted):
     create(hosted, "owner@example.org")
-    assert hosted.post("auth/invites").status_code == 403
+    assert hosted.get("auth/invites?summary=true").json()["remaining"] == 3
     accounts.manage_invites("owner@example.org", True)
     assert hosted.get("auth/session").json()["user"]["canInvite"]
     code = hosted.post("auth/invites").json()["code"]
@@ -207,9 +207,10 @@ def test_manager_invites(hosted):
     assert hosted.post("auth/register", json=creds).status_code == 403
     creds["invite"] = hosted.post("auth/invites").json()["code"]
     assert hosted.post("auth/register", json=creds).is_success
-    assert not hosted.get("auth/session").json()["user"]["canInvite"]
-    assert hosted.get("auth/invites").status_code == 403
-    assert hosted.post("auth/invites").status_code == 403
+    assert hosted.get("auth/session").json()["user"]["canInvite"]
+    assert hosted.get("auth/invites").json() == []
+    assert hosted.get("auth/invites?summary=true").json()["remaining"] == 3
+    assert hosted.post("auth/invites").is_success
     assert (
         hosted.post("auth/register", json={**creds, "email": "other@example.org"}).status_code
         == 403
@@ -272,3 +273,46 @@ def test_pinned_smtp_tls(monkeypatch):
     assert smtp._get_socket(smtp._host, 465, 12) == ctx.wrap_socket.return_value
     raw.connect.assert_called_once_with(("1.1.1.1", 465))
     ctx.wrap_socket.assert_called_once_with(raw, server_hostname="mail.example.org")
+
+
+def test_member_invitation_limits(hosted):
+    create(hosted, "member@example.org")
+
+    def issue(_):
+        return hosted.post("auth/invites")
+
+    with ThreadPoolExecutor(6) as pool:
+        results = list(pool.map(issue, range(6)))
+    assert sorted(r.status_code for r in results) == [200] * 3 + [409] * 3
+    codes = [r.json() for r in results if r.is_success]
+    other = TestClient(main.app, base_url="https://testserver/api/v1/")
+    create(other, "other@example.org")
+    assert other.get("auth/invites").json() == []
+    assert other.delete("auth/invites/" + codes[0]["id"]).status_code == 404
+    assert other.put("auth/invites/policy", json={"quota": 10}).status_code == 403
+    guest = TestClient(main.app, base_url="https://testserver/api/v1/")
+    creds = dict(
+        email="guest@example.org", password=secrets.token_urlsafe(20), invite=codes[0]["code"]
+    )
+    assert guest.post("auth/register", json=creds).is_success
+    assert guest.get("auth/invites?summary=true").json()["remaining"] == 3
+    state = hosted.get("auth/invites?summary=true").json()
+    assert state["remaining"] == 0 and state["joined"] == 1 and len(state["active"]) == 2
+    assert "guest@example.org" not in str(state)
+    assert hosted.post("auth/invites").status_code == 409
+    with accounts.registry() as db:
+        db.execute(
+            "UPDATE invites SET expires=0 WHERE token=?", (accounts.digest(codes[1]["code"]),)
+        )
+    assert hosted.get("auth/invites?summary=true").json()["remaining"] == 1
+    assert hosted.post("auth/invites").is_success
+    accounts.manage_invites("other@example.org", True)
+    for _ in range(5):
+        assert other.post("auth/invites").is_success
+    admin = other.get("auth/invites?summary=true").json()
+    assert admin["remaining"] is None and admin["recent"][0]["issuer"] == "member@example.org"
+    assert other.put("auth/invites/policy", json={"quota": 4}).is_success
+    assert hosted.get("auth/invites?summary=true").json()["remaining"] == 1
+    assert len(hosted.get("auth/invites").json()) == 2
+    assert other.put("auth/invites/policy", json={"quota": 3}).is_success
+    assert hosted.post("auth/invites").status_code == 409

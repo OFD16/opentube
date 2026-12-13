@@ -710,8 +710,8 @@ function Guide() {
         <h3>{english ? "Manage invitations" : "Davet yönetimi"}</h3>
         <p>
           {english
-            ? "For invite-only registration, grant permission to an existing trusted account. In the running container terminal, replace the address below with your own registered email. Refresh the app and open Settings → Invitations. Each link can be used once within 24 hours. To remove permission, use revoke-invites."
-            : "Davetli kayıt modunda mevcut bir hesaba yetki vermek için çalışan konteynerin terminalinde aşağıdaki e-posta yerine kayıtlı adresini yaz. Sayfayı yenile ve Ayarlar → Davetler bölümünü aç. Bağlantılar tek kullanımlıktır ve 24 saatte sona erer. Yetkiyi kaldırmak için revoke-invites kullan."}
+            ? "Each member starts with three invitations in invite-only mode. View remaining invitations under Settings → Invitations. Unused links expire after 24 hours and restore a slot. For unlimited invites and limit management, run the command below in the container with your registered email. Use revoke-invites to return to member access."
+            : "Davetli kayıt modunda her üye varsayılan olarak 3 davet hakkı alır. Ayarlar → Davetler bölümünde kalan hakkını görebilirsin. Kullanılmayan bağlantılar 24 saat sonra sona erer ve hak geri gelir. Sınırsız davet ve limit yönetimi için konteyner terminalinde aşağıdaki komuta kayıtlı adresini yaz. Normal üye yetkisine dönmek için revoke-invites kullan."}
         </p>
         <CopyBox text="cd /app && .venv/bin/python -m apps.api.accounts grant-invites owner@example.com" />
         <p>

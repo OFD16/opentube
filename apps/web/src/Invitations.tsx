@@ -3,9 +3,28 @@ import { UserPlus, Copy, Trash2 } from "lucide-react";
 import type { Lang } from "./studioText";
 import { call } from "./Studio";
 
+type Summary = {
+  manager: boolean;
+  remaining: number | null;
+  quota: number;
+  active: { id: string; expires: number; issuer: string | null }[];
+  joined: number;
+  recent: { joined: number; issuer: string | null; guest: string }[];
+};
 export function Invitations({ lang }: { lang: Lang }) {
   const tr = lang === "tr";
-  const [items, setItems] = useState<{ id: string; expires: number }[]>([]);
+  const [summary, setSummary] = useState<Summary>();
+  const [limit, setLimit] = useState("");
+  const items = summary?.active ?? [];
+  const full = summary?.remaining === 0;
+  async function refresh() {
+    const data: Summary = await call("auth/invites?summary=true");
+    setSummary(data);
+    setLimit(String(data.quota));
+    setIssued((old) =>
+      data.active.some((i) => i.id === old?.id) ? old : undefined,
+    );
+  }
   const [issued, setIssued] = useState<{ code: string; id: string }>();
   const code = issued?.code || "";
   const [busy, setBusy] = useState(false);
@@ -14,17 +33,19 @@ export function Invitations({ lang }: { lang: Lang }) {
     setBusy(true);
     setNote("");
     try {
-      if (action === "create") setIssued(await call("auth/invites", "POST"));
-      else if (action) {
-        await call("auth/invites/" + action, "DELETE");
+      if (action === "policy") {
+        await call("auth/invites/policy", "PUT", { quota: Number(limit) });
+        setNote(tr ? "Davet limiti kaydedildi." : "Invitation limit saved.");
+      } else if (action === "create")
+        setIssued(await call("auth/invites", "POST"));
+      else if (action) await call("auth/invites/" + action, "DELETE");
+      await refresh();
+    } catch (error) {
+      if (error instanceof Error && error.message === "inviteLimit") {
+        setNote(tr ? "Davet hakkın kalmadı." : "No invitations remaining.");
+        await refresh().catch(() => {});
+        return;
       }
-      const list: { id: string; expires: number }[] =
-        await call("auth/invites");
-      setItems(list);
-      setIssued((old) =>
-        list.some((i) => i.id === old?.id) ? old : undefined,
-      );
-    } catch {
       setNote(
         tr
           ? "Davetler güncellenemedi. Yetkini kontrol et."
@@ -52,6 +73,75 @@ export function Invitations({ lang }: { lang: Lang }) {
         <UserPlus />
         {tr ? "Davetler" : "Invitations"}
       </h2>
+      {summary && (
+        <>
+          <div className="inviteStats">
+            <span>
+              {tr ? "Kalan hak" : "Remaining"}
+              <strong>
+                {summary.manager
+                  ? tr
+                    ? "Sınırsız"
+                    : "Unlimited"
+                  : summary.remaining + " / " + summary.quota}
+              </strong>
+            </span>
+            <span>
+              {tr ? "Bekleyen" : "Pending"}
+              <strong>{items.length}</strong>
+            </span>
+            <span>
+              {tr ? "Katılan" : "Joined"}
+              <strong>{summary.joined}</strong>
+            </span>
+          </div>
+          {summary.manager ? (
+            <details className="invitePolicy">
+              <summary>
+                {tr
+                  ? "Yönetici · Kullanıcı başına davet limiti"
+                  : "Admin · Invitation limit per member"}{" "}
+                ({summary.quota})
+              </summary>
+              <p>
+                {tr
+                  ? "Mevcut ve yeni normal kullanıcılar için geçerlidir. Limiti düşürmek mevcut bağlantıları iptal etmez."
+                  : "Applies to current and new members. Lowering the limit preserves existing links."}
+              </p>
+              <div className="controls">
+                <label>
+                  {tr ? "Davet limiti" : "Invite limit"}
+                  <input
+                    type="number"
+                    min={0}
+                    max={10000}
+                    value={limit}
+                    onChange={(e) => setLimit(e.target.value)}
+                  />
+                </label>
+                <button
+                  className="outline"
+                  disabled={
+                    busy ||
+                    !/^\d+$/.test(limit) ||
+                    Number(limit) > 10000 ||
+                    Number(limit) === summary.quota
+                  }
+                  onClick={() => update("policy")}
+                >
+                  {tr ? "Limiti kaydet" : "Save limit"}
+                </button>
+              </div>
+            </details>
+          ) : (
+            <p>
+              {tr
+                ? "Bekleyen her bağlantı bir hak ayırır. Kullanılmadan iptal edilen veya süresi dolan bağlantıların hakkı geri gelir. Katılan kişiler birer hakkı kalıcı olarak kullanır."
+                : "A pending link reserves one invitation. Expired or revoked unused links restore it. Each successful signup uses one permanently."}
+            </p>
+          )}
+        </>
+      )}
       <p>
         {tr
           ? "Her bağlantı tek kişilik ve 24 saat geçerli. Bağlantıyı yalnızca oluşturduğun anda görebilirsin."
@@ -60,7 +150,7 @@ export function Invitations({ lang }: { lang: Lang }) {
       <div className="controls">
         <button
           className="primary"
-          disabled={busy}
+          disabled={busy || !summary || full}
           onClick={() => update("create")}
         >
           {tr ? "Davet oluştur" : "Create invitation"}
@@ -99,7 +189,8 @@ export function Invitations({ lang }: { lang: Lang }) {
       {items.map((item) => (
         <div key={item.id} className="inviteRow">
           <span>
-            #{item.id.slice(0, 8)} · {tr ? "Son kullanım" : "Expires"}{" "}
+            {summary?.manager && (item.issuer || (tr ? "Sunucu" : "Server"))} #
+            {item.id.slice(0, 8)} · {tr ? "Son kullanım" : "Expires"}{" "}
             {new Date(item.expires * 1000).toLocaleString(lang)}
           </span>
           <button
@@ -119,6 +210,25 @@ export function Invitations({ lang }: { lang: Lang }) {
           </button>
         </div>
       ))}
+      {!!summary?.recent.length && (
+        <details className="invitePolicy">
+          <summary>
+            {tr ? "Davetle katılanlar" : "Joined by invitation"} ·{" "}
+            {summary.recent.length}
+          </summary>
+          {summary.recent.map((entry, i) => (
+            <div className="inviteRow" key={i}>
+              <span>
+                {entry.issuer && entry.issuer + " → "}
+                {entry.guest}
+              </span>
+              <small>
+                {new Date(entry.joined * 1000).toLocaleString(lang)}
+              </small>
+            </div>
+          ))}
+        </details>
+      )}
     </article>
   );
 }

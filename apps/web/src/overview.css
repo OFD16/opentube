@@ -293,3 +293,47 @@
   width: 46px;
   height: 46px;
 }
+.inviteStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 15px 0;
+}
+.inviteStats span {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--tint);
+  font-size: 13px;
+}
+.inviteStats strong {
+  display: block;
+  font-size: clamp(16px, 2vw, 24px);
+  color: var(--accent);
+  margin-top: 6px;
+}
+.invitePolicy {
+  margin-top: 15px;
+  overflow-wrap: anywhere;
+}
+.invitePolicy summary {
+  cursor: pointer;
+  font-weight: 750;
+}
+.invitePolicy input {
+  width: 90px;
+}
+.inviteRow {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 550px) {
+  .inviteStats {
+    gap: 5px;
+  }
+  .inviteStats span {
+    padding: 9px 5px;
+    font-size: 11px;
+  }
+  .inviteStats strong {
+    font-size: 14px;
+  }
+}

@@ -40,6 +40,15 @@ def registry():
         CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
         CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,expires INTEGER);
         CREATE TABLE IF NOT EXISTS invite_managers(owner TEXT PRIMARY KEY REFERENCES accounts ON DELETE CASCADE);
+        CREATE TABLE IF NOT EXISTS invite_owners(
+            token TEXT PRIMARY KEY REFERENCES invites(token) ON DELETE CASCADE,
+            owner TEXT NOT NULL REFERENCES accounts(id));
+        CREATE INDEX IF NOT EXISTS invite_owner_idx ON invite_owners(owner);
+        CREATE TABLE IF NOT EXISTS invite_joins(
+            guest TEXT PRIMARY KEY REFERENCES accounts(id),
+            owner TEXT NOT NULL REFERENCES accounts(id), joined INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS invite_joins_idx ON invite_joins(owner,joined);
+        CREATE TABLE IF NOT EXISTS invite_policy(id INTEGER PRIMARY KEY CHECK(id=1),quota INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS attempts(bucket TEXT PRIMARY KEY,count INTEGER,expires INTEGER);
         """)
         with db:
@@ -48,10 +57,17 @@ def registry():
         db.close()
 
 
-def issue_invite():
+def issue_invite(owner=None):
     code = secrets.token_urlsafe(32)
     with registry() as db:
-        db.execute("INSERT INTO invites VALUES(?,?)", (digest(code), int(time.time()) + 86400))
+        # Serialize reservations across HTTP workers and concurrent signups.
+        db.execute("BEGIN IMMEDIATE")
+        now = int(time.time())
+        if owner and not manager(db, owner) and remaining(db, owner, now) == 0:
+            raise HTTPException(409, "inviteLimit")
+        db.execute("INSERT INTO invites VALUES(?,?)", (digest(code), now + 86400))
+        if owner:
+            db.execute("INSERT INTO invite_owners VALUES(?,?)", (digest(code), owner))
     return code
 
 
@@ -103,11 +119,23 @@ def limit(request, email):
                 raise HTTPException(429, "rateLimit")
 
 
-def can_invite(owner):
-    with registry() as db:
-        return bool(
-            db.execute("SELECT 1 FROM invite_managers WHERE owner=?", (owner,)).fetchone()
-        )
+def manager(db, owner):
+    return bool(db.execute("SELECT 1 FROM invite_managers WHERE owner=?", (owner,)).fetchone())
+
+
+def quota(db):
+    row = db.execute("SELECT quota FROM invite_policy WHERE id=1").fetchone()
+    return row[0] if row else 3
+
+
+def remaining(db, owner, now):
+    used = db.execute(
+        """SELECT
+        (SELECT count(*) FROM invite_joins WHERE owner=?) +
+        (SELECT count(*) FROM invites JOIN invite_owners USING(token) WHERE owner=? AND expires>?)""",
+        (owner, owner, now),
+    ).fetchone()[0]
+    return max(0, quota(db) - used)
 
 
 def manage_invites(email, grant):
@@ -125,41 +153,97 @@ def manage_invites(email, grant):
         )
 
 
-def require_manager(request):
+def invite_owner():
     require_host()
-    user = identity(request)
-    if not user or not can_invite(user["id"]) or signup_mode() != "invite":
+    owner = tenancy.current.get()
+    if not owner or signup_mode() != "invite":
         raise HTTPException(403, "forbidden")
+    return owner
 
 
 @router.get("/invites")
-def active_invites(request: Request):
-    require_manager(request)
+def active_invites(summary: bool = False):
+    owner = invite_owner()
     with registry() as db:
-        return [
-            {"id": r["token"][:16], "expires": r["expires"]}
+        db.execute("BEGIN")
+        now = int(time.time())
+        admin = manager(db, owner)
+        active = [
+            {
+                "id": r["token"][:16],
+                "expires": r["expires"],
+                "issuer": r["email"] if admin else None,
+            }
             for r in db.execute(
-                "SELECT token,expires FROM invites WHERE expires>? ORDER BY expires DESC",
-                (int(time.time()),),
+                """
+                SELECT i.token,i.expires,a.email FROM invites i
+                LEFT JOIN invite_owners o ON o.token=i.token
+                LEFT JOIN accounts a ON a.id=o.owner
+                WHERE i.expires>? AND (? OR o.owner=?) ORDER BY i.expires DESC
+            """,
+                (now, admin, owner),
             )
         ]
+        if not summary:
+            return active
+        joined = db.execute(
+            "SELECT count(*) FROM invite_joins WHERE ? OR owner=?", (admin, owner)
+        ).fetchone()[0]
+        recent = [
+            {
+                "joined": row["joined"],
+                "issuer": row["issuer"] if admin else None,
+                "guest": row["email"] if admin else row["email"][0] + "***",
+            }
+            for row in db.execute(
+                """SELECT j.joined,a.email,src.email AS issuer FROM invite_joins j
+                JOIN accounts a ON j.guest=a.id JOIN accounts src ON j.owner=src.id
+                WHERE ? OR j.owner=? ORDER BY j.joined DESC LIMIT 50""",
+                (admin, owner),
+            )
+        ]
+        return {
+            "active": active,
+            "manager": admin,
+            "quota": quota(db),
+            "remaining": None if admin else remaining(db, owner, now),
+            "joined": joined,
+            "recent": recent,
+        }
+
+
+class InvitePolicy(BaseModel):
+    quota: int = Field(ge=0, le=10000, strict=True)
+
+
+@router.put("/invites/policy")
+def set_quota(body: InvitePolicy):
+    owner = invite_owner()
+    with registry() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if not manager(db, owner):
+            raise HTTPException(403, "forbidden")
+        db.execute("INSERT OR REPLACE INTO invite_policy VALUES(1,?)", (body.quota,))
+    return {"ok": True}
 
 
 @router.post("/invites")
-def new_invite(request: Request):
-    require_manager(request)
-    code = issue_invite()
+def new_invite():
+    code = issue_invite(invite_owner())
     return {"code": code, "id": digest(code)[:16]}
 
 
 @router.delete("/invites/{ref}")
-def revoke_invite(ref: str, request: Request):
-    require_manager(request)
+def revoke_invite(ref: str):
+    owner = invite_owner()
     with registry() as db:
+        db.execute("BEGIN IMMEDIATE")
         if (
             len(ref) != 16
             or not db.execute(
-                "DELETE FROM invites WHERE substr(token,1,16)=?", (ref,)
+                """DELETE FROM invites WHERE substr(token,1,16)=?
+             AND (? OR token IN (SELECT token FROM invite_owners WHERE owner=?))""",
+                (ref, manager(db, owner), owner),
             ).rowcount
         ):
             raise HTTPException(404, "missing")
@@ -172,7 +256,7 @@ def session(request: Request):
         return {"mode": "community"}
     user = identity(request)
     if user:
-        user["canInvite"] = signup_mode() == "invite" and can_invite(user["id"])
+        user["canInvite"] = signup_mode() == "invite"
     return {"mode": signup_mode(), "user": user}
 
 
@@ -193,19 +277,27 @@ def account(action: str, body: Credentials, request: Request, response: Response
     with registry() as db:
         if action == "register":
             encoded = hasher.hash(password)
-            if (
-                signup_mode() == "invite"
-                and not db.execute(
-                    "DELETE FROM invites WHERE token=? AND expires>?",
-                    (digest(body.invite), now),
-                ).rowcount
-            ):
-                raise HTTPException(403, "invalidInvite")
+            db.execute("BEGIN IMMEDIATE")
+            now = int(time.time())
+            inviter = None
+            if signup_mode() == "invite":
+                token_hash = digest(body.invite)
+                invitation = db.execute(
+                    """SELECT owner FROM invites LEFT JOIN invite_owners USING(token)
+                    WHERE token=? AND expires>?""",
+                    (token_hash, now),
+                ).fetchone()
+                if not invitation:
+                    raise HTTPException(403, "invalidInvite")
+                inviter = invitation["owner"]
+                db.execute("DELETE FROM invites WHERE token=?", (token_hash,))
             key = uuid4().hex
             if not db.execute(
                 "INSERT OR IGNORE INTO accounts VALUES(?,?,?,?)", (key, email, encoded, now)
             ).rowcount:
                 raise HTTPException(409, "registrationFailed")
+            if inviter:
+                db.execute("INSERT INTO invite_joins VALUES(?,?,?)", (key, inviter, now))
         else:
             row = db.execute("SELECT id,hash FROM accounts WHERE email=?", (email,)).fetchone()
             if not row:
