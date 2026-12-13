@@ -315,8 +315,8 @@ def store(body: connect.SMTP | connect.Provider, slot: int = 0):
     if tenancy.hosted():
         if body.kind == "smtp":
             connect.smtp_addresses(body.host, body.port, body.security)
-        elif body.endpoint not in os.getenv("OPENTUBE_AI_ENDPOINTS", "").split(","):
-            raise HTTPException(403, "restricted")
+        else:
+            connect.providers.endpoint_addresses(body.endpoint)
     connect.store(body, slot)
     return settings(body.kind, slot)
 
@@ -336,7 +336,7 @@ def test(kind: Kind, send: bool = False, slot: int = 0):
         else:
             connect.answer("Reply OK", [], slot)
     except HTTPException as exc:
-        if kind == "smtp":
+        if kind == "smtp" or exc.detail in ("restricted", "aiPublic", "aiDns"):
             raise
         raise HTTPException(502, "connection") from exc
     except connect.smtplib.SMTPAuthenticationError:
@@ -597,15 +597,13 @@ def provider_catalog():
 def models(slot: int, body: connect.Connection | None = None):
     key = profile_key("ai", slot)
     if body:
-        if tenancy.hosted() and body.endpoint not in os.getenv(
-            "OPENTUBE_AI_ENDPOINTS", ""
-        ).split(","):
-            raise HTTPException(403, "restricted")
         _, cfg = connect.credentials(body, slot)
     else:
         cfg = connect.config(key)
     try:
         return connect.providers.models(cfg)
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(502, "modelListFailed") from None
 

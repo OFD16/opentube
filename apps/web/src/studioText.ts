@@ -58,8 +58,8 @@ export const text = {
     "Enter the base URL including any version such as /v1. The request path above is appended automatically. Use HTTPS for remote servers.",
   ],
   hostedAI: [
-    "Hesaplı sürümde sunucu yöneticisinin izin verdiği adresler kullanılabilir.",
-    "Account mode requires the host to allow the exact endpoint.",
+    "Herkese açık HTTPS sağlayıcılarını doğrudan bağlayabilirsin. Sunucu yöneticisi sağlayıcıları sınırlayabilir.",
+    "Connect public HTTPS providers directly. The server administrator can restrict providers.",
   ],
   dockerAI: [
     "Bu adres Docker üzerinden bilgisayarındaki sunucuya bağlanır. Sunucunun Docker’dan erişilebilir olması gerekir.",
@@ -242,9 +242,17 @@ export const text = {
     "SMTP girişi reddedildi. Kullanıcı adı ve API anahtarını kontrol et.",
     "SMTP login failed. Check your username and API key.",
   ],
+  aiPublic: [
+    "Herkese açık bir HTTPS adresi kullan (port 443). Özel ağ adresleri otomatik bağlantıya kapalı.",
+    "Use a public HTTPS address on port 443. Automatic connections cannot access private networks.",
+  ],
+  aiDns: [
+    "Sunucu sağlayıcının adresini çözümleyemedi. Alan adını kontrol et.",
+    "The server could not resolve the provider address. Check the domain name.",
+  ],
   restricted: [
-    "Sunucu bu bağlantıya izin vermiyor.",
-    "This connection is disabled by the host.",
+    "Bu adres sunucunun OPENTUBE_AI_ENDPOINTS listesinde yok. Sunucu yöneticisiyle iletişime geç.",
+    "This address is missing from the server’s OPENTUBE_AI_ENDPOINTS list. Contact your administrator.",
   ],
   group: ["Takip grubu", "Watch group"],
   newGroup: ["Yeni grup", "New group"],

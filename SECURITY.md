@@ -16,7 +16,7 @@ The accounts Compose file uses HTTP on loopback with Secure cookies disabled for
 
 Each user has a separate SQLite directory and vault under a server-generated workspace ID. Passwords use Argon2id. Session tokens expire after 12 hours. Logout invalidates the token. Use DELETE /api/v1/auth/session?all_devices=true to revoke all sessions for the current account. The host operator has access to all volumes.
 
-Public deployment needs additional work including a trusted TLS endpoint, Secure cookies, an explicit host and origin configuration, abuse limits, operational monitoring and tested backups. Keep provider allowlists narrow. Local MCP access is intended for the single-user instance.
+Public deployment needs additional work including a trusted TLS endpoint, Secure cookies, an explicit host and origin configuration, abuse limits, operational monitoring and tested backups. With OPENTUBE_AI_ENDPOINTS unset or empty, account mode checks public HTTPS destinations on port 443 at save time and before each AI request. Connections use a validated IP and retain the original hostname for TLS. Redirects are disabled. An explicit list replaces automatic discovery and can grant access to internal services. Only list endpoints trusted for all accounts. Local MCP access is intended for the single-user instance.
 
 ## Assistant data
 

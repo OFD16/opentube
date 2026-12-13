@@ -24,7 +24,7 @@ For optional model analysis open the suggestions panel on the transcript, commen
 
 ### Model profiles
 
-Use Settings or Chat → Connect AI. Choose one of 50 profile slots and select a provider. For Azure OpenAI enter the resource base URL ending in /openai/v1 and the deployment name. Local presets use loopback in source mode and host.docker.internal in Docker. The service must be reachable from the container. Account mode additionally requires operator approval of each base URL through OPENTUBE_AI_ENDPOINTS.
+Use Settings or Chat → Connect AI. Choose one of 50 profile slots and select a provider. For Azure OpenAI enter the resource base URL ending in /openai/v1 and the deployment name. Local presets use loopback in source mode and host.docker.internal in Docker. The service must be reachable from the container. In account mode, presets and custom public HTTPS endpoints on port 443 work by default. Enter your API key in your own profile. Leave OPENTUBE_AI_ENDPOINTS empty for automatic access. If set, only the listed comma-separated base URLs work, including for saved profiles. Administrators can explicitly include trusted internal endpoints.
 
 For a custom provider, select the API protocol, enter an optional label, a base URL and the required authentication method. Use HTTPS for remote endpoints. The app appends the request path displayed under the profile name. Keep credentials out of URLs. The key field remains blank after saving. Changing the base URL, protocol or authentication method clears key reuse. Choose no authentication and save to remove a stored key.
 

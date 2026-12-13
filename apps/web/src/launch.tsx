@@ -733,8 +733,8 @@ function Guide() {
         <CopyBox text="cd /app && .venv/bin/python -m apps.api.accounts grant-invites owner@example.com" />
         <p>
           {english
-            ? "Keep the invite code private. The homepage shows the tour and /app/ opens sign-in. Use OPENTUBE_AI_ENDPOINTS for providers. For email, leave OPENTUBE_SMTP_HOST empty to allow public SMTP providers or list permitted hosts separated by commas. Back up data and encryption keys before updating."
-            : "Davet kodunu özel tut. Ana sayfada tanıtım, /app/ altında hesap girişi açılır. AI için OPENTUBE_AI_ENDPOINTS kullan. Herkese açık SMTP servisleri için OPENTUBE_SMTP_HOST boş kalabilir. Kısıtlamak istersen izin verilen alan adlarını virgülle ayır. Güncellemeden önce verileri ve şifreleme anahtarlarını yedekle."}{" "}
+            ? "Keep the invite code private. The homepage shows the tour and /app/ opens sign-in. Leave OPENTUBE_AI_ENDPOINTS empty for automatic access to public HTTPS providers on port 443. To restrict access, list exact base URLs separated by commas. For email, leave OPENTUBE_SMTP_HOST empty to allow public SMTP providers or list permitted hosts separated by commas. Back up data and encryption keys before updating."
+            : "Davet kodunu özel tut. Ana sayfada tanıtım, /app/ altında hesap girişi açılır. Herkese açık HTTPS sağlayıcılarına (port 443) otomatik bağlanmak için OPENTUBE_AI_ENDPOINTS boş kalabilir. Erişimi sınırlamak için temel adresleri virgülle ayır. Herkese açık SMTP servisleri için OPENTUBE_SMTP_HOST boş kalabilir. Kısıtlamak istersen izin verilen alan adlarını virgülle ayır. Güncellemeden önce verileri ve şifreleme anahtarlarını yedekle."}{" "}
           <a href={repo + "/blob/main/SECURITY.md"}>
             {english ? "Read the security notes ↗" : "Güvenlik notlarını oku ↗"}
           </a>

@@ -1,9 +1,14 @@
 """Provider presets and protocol adapters, shared by all model features."""
 
 import os
+import socket
 from urllib.parse import quote
 
 import httpx
+from fastapi import HTTPException
+
+from packages import tenancy
+from packages.network import public_address
 
 SLOTS = 50
 AUTH = {"anthropic": "x-api-key", "gemini": "x-goog-api-key"}
@@ -111,15 +116,81 @@ def extract(engine, data):
     return result[:20000]
 
 
+def endpoint_addresses(endpoint):
+    """Explicit operator configuration takes precedence over public HTTPS discovery."""
+    if not tenancy.hosted():
+        return None
+    allowed = {
+        v.strip().rstrip("/")
+        for v in os.getenv("OPENTUBE_AI_ENDPOINTS", "").split(",")
+        if v.strip()
+    }
+    if allowed:
+        if endpoint.rstrip("/") not in allowed:
+            raise HTTPException(403, "restricted")
+        return None
+    try:
+        url = httpx.URL(endpoint)
+    except httpx.InvalidURL:
+        raise HTTPException(422, "invalid") from None
+    host = url.raw_host.decode("ascii")
+    if (
+        url.scheme != "https"
+        or url.port not in (None, 443)
+        or "." not in host
+        or host.endswith(".")
+        or url.userinfo
+    ):
+        raise HTTPException(403, "aiPublic")
+    try:
+        addresses = [
+            addr[0] for *_, addr in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        ]
+    except OSError:
+        raise HTTPException(422, "aiDns") from None
+    if not addresses:
+        raise HTTPException(422, "aiDns")
+    if not all(public_address(ip) for ip in addresses):
+        raise HTTPException(403, "aiPublic")
+    return sorted(set(addresses), key=lambda ip: ":" in ip)
+
+
+def _request(cfg, url, **kwargs):
+    addresses = endpoint_addresses(cfg["endpoint"])
+    method = "POST" if "json" in kwargs else "GET"
+    if addresses is None:
+        send = httpx.post if method == "POST" else httpx.get
+        return send(
+            url, headers=headers(cfg), timeout=cfg["timeout"], trust_env=False, **kwargs
+        )
+
+    # Connect directly to the checked IP. Keep the DNS name for TLS and virtual hosting.
+    target = httpx.URL(url)
+    host = target.raw_host.decode("ascii")
+    with httpx.Client(
+        trust_env=False, follow_redirects=False, timeout=cfg["timeout"]
+    ) as client:
+        for ip in addresses[:2]:
+            try:
+                return client.request(
+                    method,
+                    target.copy_with(host=ip),
+                    headers={**headers(cfg), "Host": host},
+                    extensions={"sni_hostname": host},
+                    **kwargs,
+                )
+            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                failure = exc
+        raise failure
+
+
 def complete(cfg, system, text, image=None):
     engine = cfg["engine"]
     path = PATHS[engine].format(model=quote(cfg["model"].removeprefix("models/"), safe=""))
-    result = httpx.post(
+    result = _request(
+        cfg,
         cfg["endpoint"].rstrip("/") + path,
         json=request_body(cfg, system, text, image),
-        headers=headers(cfg),
-        timeout=cfg["timeout"],
-        trust_env=False,
     )
     result.raise_for_status()
     return extract(engine, result.json())
@@ -133,7 +204,7 @@ def models(cfg):
         url += "?pageSize=1000"
     elif engine == "cohere":
         url = cfg["endpoint"].rstrip("/").removesuffix("/v2") + "/v1/models?endpoint=chat"
-    response = httpx.get(url, headers=headers(cfg), timeout=cfg["timeout"], trust_env=False)
+    response = _request(cfg, url)
     response.raise_for_status()
     data = response.json()
     names = []

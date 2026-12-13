@@ -1,5 +1,4 @@
 import html
-import ipaddress
 import json
 import os
 import smtplib
@@ -15,6 +14,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, EmailStr, Field, model_validator
 
 from packages import providers, tenancy
+from packages.network import public_address
 
 LOCAL = ("localhost", "127.0.0.1", "::1")
 
@@ -152,21 +152,7 @@ def smtp_addresses(host, port, security):
     if not addresses:
         raise HTTPException(422, "smtpDns")
     for _, _, _, _, addr in addresses:
-        ip = ipaddress.ip_address(addr[0])
-        if (
-            not ip.is_global
-            or ip.is_multicast
-            or ip.is_reserved
-            or (
-                isinstance(ip, ipaddress.IPv6Address)
-                and (
-                    ip.ipv4_mapped
-                    or ip.sixtofour
-                    or ip.teredo
-                    or ip in ipaddress.ip_network("64:ff9b::/96")
-                )
-            )
-        ):
+        if not public_address(addr[0]):
             raise HTTPException(403, "smtpPublic")
     return addresses
 

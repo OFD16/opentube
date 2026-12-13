@@ -348,3 +348,51 @@ def test_copy_active_invitation(hosted, legacy):
     )
     with accounts.registry() as db:
         assert not db.execute("SELECT * FROM invite_links").fetchall()
+
+
+def test_automatic_ai_connections(hosted, monkeypatch):
+    import httpx
+
+    from packages import providers
+
+    create(hosted, "models@example.org")
+    monkeypatch.delenv("OPENTUBE_AI_ENDPOINTS")
+    ips = ["1.1.1.1"]
+
+    def resolve(host, port, **kwargs):
+        return [(2, 1, 6, "", (ip, port)) for ip in ips]
+
+    monkeypatch.setattr(providers.socket, "getaddrinfo", resolve)
+    calls = []
+
+    def send(self, request, **kwargs):
+        calls.append(request)
+        assert request.url.host == "1.1.1.1"
+        assert request.headers["host"] == "custom.example.org"
+        assert request.extensions["sni_hostname"] == "custom.example.org"
+        return httpx.Response(
+            200,
+            json={"data": [{"id": "demo"}], "choices": [{"message": {"content": "OK"}}]},
+            request=request,
+        )
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", send)
+    cfg = dict(
+        kind="ai", endpoint="https://custom.example.org/v1", engine="openai", model="demo"
+    )
+    hosted.put("settings", json=cfg).raise_for_status()
+    path = "providers/0/models"
+    assert hosted.post(path, json=cfg).json() == ["demo"]
+    hosted.post("settings/ai/test").raise_for_status()
+    assert [r.method for r in calls] == ["GET", "POST"]
+    for endpoint in ("http://localhost:11434", "https://custom.example.org:8443"):
+        assert hosted.put("settings", json=dict(cfg, endpoint=endpoint)).status_code == 403
+    ips.append("10.0.0.1")
+    assert hosted.put("settings", json=cfg).status_code == 403
+    assert hosted.post(path).status_code == 403
+    assert hosted.post("settings/ai/test").status_code == 403
+    ips.pop()
+    monkeypatch.setenv("OPENTUBE_AI_ENDPOINTS", "https://other.example.org/v1")
+    assert hosted.post(path).status_code == 403
+    assert hosted.put("settings", json=cfg).status_code == 403
+    assert len(calls) == 2
