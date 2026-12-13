@@ -316,3 +316,35 @@ def test_member_invitation_limits(hosted):
     assert len(hosted.get("auth/invites").json()) == 2
     assert other.put("auth/invites/policy", json={"quota": 3}).is_success
     assert hosted.post("auth/invites").status_code == 409
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_copy_active_invitation(hosted, legacy):
+    create(hosted, "owner@example.org")
+    issued = hosted.post("auth/invites").json()
+    if legacy:
+        with accounts.registry() as db:
+            db.execute("DELETE FROM invite_links")
+    path = "auth/invites/" + issued["id"] + "/copy"
+    other = TestClient(main.app, base_url="https://testserver/api/v1/")
+    create(other, "other@example.org")
+    accounts.manage_invites("other@example.org", True)
+    assert other.post(path).status_code == 404
+    copied = hosted.post(path).json()
+    assert (copied == issued) is not legacy
+    assert hosted.post(path).json() == copied
+    assert hosted.get("auth/invites?summary=true").json()["remaining"] == 2
+    guest = TestClient(main.app, base_url="https://testserver/api/v1/")
+    creds = dict(
+        email="guest@example.org", password=secrets.token_urlsafe(20), invite=copied["code"]
+    )
+    guest.post("auth/register", json=creds).raise_for_status()
+    assert hosted.post(path).status_code == 404
+    assert (
+        guest.post(
+            "auth/register", json=dict(creds, invite=issued["code"], email="again@example.org")
+        ).status_code
+        == 403
+    )
+    with accounts.registry() as db:
+        assert not db.execute("SELECT * FROM invite_links").fetchall()

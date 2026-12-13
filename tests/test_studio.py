@@ -90,7 +90,7 @@ def test_daily_mail(client, monkeypatch, tmp_path):
                 for i, v in enumerate([50000, 8000, 9000, 10000, 11000, 12000])
             ],
         )
-        monkeypatch.setattr(collectors, "collect", lambda url: fixture)
+        monkeypatch.setattr(collectors, "collect", lambda url, *args: fixture)
         with main.database() as db:
             main.save(db, fixture)
         client.put("channels/" + cid + "/watch", json={"followed": True})
@@ -441,7 +441,9 @@ def test_niche_and_edit(client, monkeypatch):
         score=None,
     )
     monkeypatch.setattr(
-        collectors, "search", lambda query, enrich: [row, dict(row, id="x", subscribers=None)]
+        collectors,
+        "search",
+        lambda query, enrich, lang="tr": [row, dict(row, id="x", subscribers=None)],
     )
     spec = dict(
         name="Small",

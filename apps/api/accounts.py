@@ -11,10 +11,11 @@ from uuid import uuid4
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
+from cryptography.fernet import InvalidToken
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field, SecretStr
 
-from packages import tenancy
+from packages import connect, tenancy
 
 router = APIRouter(prefix="/api/v1/auth")
 cookie = "opentube_session"
@@ -43,6 +44,9 @@ def registry():
         CREATE TABLE IF NOT EXISTS invite_owners(
             token TEXT PRIMARY KEY REFERENCES invites(token) ON DELETE CASCADE,
             owner TEXT NOT NULL REFERENCES accounts(id));
+        CREATE TABLE IF NOT EXISTS invite_links(
+            token TEXT PRIMARY KEY REFERENCES invites(token) ON DELETE CASCADE,
+            lookup TEXT NOT NULL UNIQUE, sealed BLOB NOT NULL);
         CREATE INDEX IF NOT EXISTS invite_owner_idx ON invite_owners(owner);
         CREATE TABLE IF NOT EXISTS invite_joins(
             guest TEXT PRIMARY KEY REFERENCES accounts(id),
@@ -57,6 +61,13 @@ def registry():
         db.close()
 
 
+def store_link(db, token, code):
+    sealed = connect.cipher().encrypt(code.encode())
+    db.execute(
+        "INSERT OR REPLACE INTO invite_links VALUES(?,?,?)", (token, digest(code), sealed)
+    )
+
+
 def issue_invite(owner=None):
     code = secrets.token_urlsafe(32)
     with registry() as db:
@@ -68,6 +79,7 @@ def issue_invite(owner=None):
         db.execute("INSERT INTO invites VALUES(?,?)", (digest(code), now + 86400))
         if owner:
             db.execute("INSERT INTO invite_owners VALUES(?,?)", (digest(code), owner))
+            store_link(db, digest(code), code)
     return code
 
 
@@ -173,10 +185,11 @@ def active_invites(summary: bool = False):
                 "id": r["token"][:16],
                 "expires": r["expires"],
                 "issuer": r["email"] if admin else None,
+                "mine": r["owner"] == owner,
             }
             for r in db.execute(
                 """
-                SELECT i.token,i.expires,a.email FROM invites i
+                SELECT i.token,i.expires,a.email,o.owner FROM invites i
                 LEFT JOIN invite_owners o ON o.token=i.token
                 LEFT JOIN accounts a ON a.id=o.owner
                 WHERE i.expires>? AND (? OR o.owner=?) ORDER BY i.expires DESC
@@ -233,6 +246,34 @@ def new_invite():
     return {"code": code, "id": digest(code)[:16]}
 
 
+@router.post("/invites/{ref}/copy")
+def copy_invite(ref: str):
+    owner = invite_owner()
+    with registry() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            """SELECT i.token,l.sealed,l.lookup FROM invites i JOIN invite_owners o USING(token)
+            LEFT JOIN invite_links l USING(token)
+            WHERE substr(i.token,1,16)=? AND o.owner=? AND i.expires>?""",
+            (ref, owner, int(time.time())),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "missing")
+        code = None
+        if row["sealed"]:
+            try:
+                value = connect.cipher().decrypt(row["sealed"]).decode()
+                if secrets.compare_digest(digest(value), row["lookup"]):
+                    code = value
+            except InvalidToken:
+                pass
+        if not code:
+            # Legacy invitations only kept a digest. Both URLs redeem the same reservation.
+            code = secrets.token_urlsafe(32)
+            store_link(db, row["token"], code)
+        return {"code": code, "id": ref}
+
+
 @router.delete("/invites/{ref}")
 def revoke_invite(ref: str):
     owner = invite_owner()
@@ -283,14 +324,14 @@ def account(action: str, body: Credentials, request: Request, response: Response
             if signup_mode() == "invite":
                 token_hash = digest(body.invite)
                 invitation = db.execute(
-                    """SELECT owner FROM invites LEFT JOIN invite_owners USING(token)
-                    WHERE token=? AND expires>?""",
-                    (token_hash, now),
+                    """SELECT token,owner FROM invites LEFT JOIN invite_owners USING(token)
+                    WHERE (token=? OR token=(SELECT token FROM invite_links WHERE lookup=?)) AND expires>?""",
+                    (token_hash, token_hash, now),
                 ).fetchone()
                 if not invitation:
                     raise HTTPException(403, "invalidInvite")
                 inviter = invitation["owner"]
-                db.execute("DELETE FROM invites WHERE token=?", (token_hash,))
+                db.execute("DELETE FROM invites WHERE token=?", (invitation["token"],))
             key = uuid4().hex
             if not db.execute(
                 "INSERT OR IGNORE INTO accounts VALUES(?,?,?,?)", (key, email, encoded, now)

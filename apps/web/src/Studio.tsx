@@ -109,7 +109,10 @@ function Discovery({ lang, page, scan }: Props) {
   function load(live = false) {
     task(async () => {
       const results = live
-        ? await call("discover/search?enrich=" + enrich, "POST", { query: q })
+        ? await call("discover/search?enrich=" + enrich, "POST", {
+            query: q,
+            lang,
+          })
         : await call("discover");
       setRemote(live);
       setItems(results);

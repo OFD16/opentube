@@ -37,7 +37,7 @@ def test_invalid(client, raw):
 def test_history(client, monkeypatch):
     cid = "UC" + "x" * 22
 
-    def fixture(url):
+    def fixture(url, *args):
         assert url in [
             "https://www.youtube.com/@test/videos",
             "https://www.youtube.com/channel/" + cid + "/videos",
@@ -53,7 +53,7 @@ def test_history(client, monkeypatch):
     assert result["followed"] and len(result["videos"][0]["points"]) == 2
     assert len(client.get(path + "/history").json()) == 2
 
-    def fail(url):
+    def fail(url, *args):
         raise ValueError
 
     monkeypatch.setattr(collectors, "collect", fail)
@@ -147,3 +147,48 @@ def test_channel_avatar_cache(client, monkeypatch):
     client.post(main.prefix + "/resolve", json={"query": "@test"}).raise_for_status()
     response = client.get(path, follow_redirects=False)
     assert response.headers["location"] == collectors.logo_url(raw)
+
+
+def test_deep_scan_localized_titles(client, monkeypatch):
+    cid = "UC" + "z" * 22
+
+    class Listing:
+        def __init__(self, opts):
+            self.tr = opts["extractor_args"]["youtube"]["lang"] == ["tr"]
+            self.limit = opts["playlistend"]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def extract_info(self, url, download):
+            rows = [
+                dict(id=f"{i:011}", title=f"Video {i}", view_count=i + 1)
+                for i in range(self.limit)
+            ]
+            if self.tr:
+                rows = [
+                    dict(id=row["id"], title="TR " + row["title"], view_count=999999)
+                    for row in reversed(rows[1:])
+                ]
+            return dict(
+                channel_id=cid,
+                channel="Kanal" if self.tr else "Channel",
+                entries=rows,
+                channel_follower_count=None if self.tr else 123,
+            )
+
+    monkeypatch.setattr(collectors, "YoutubeDL", Listing)
+    url = main.prefix + "/resolve"
+    client.post(url, json={"query": "@test", "lang": "en"}).raise_for_status()
+    result = client.post(url, json={"query": "@test", "limit": 1000, "lang": "tr"}).json()
+    assert result["name"] == "Kanal" and result["subscribers"] == 123
+    videos = {v["id"]: v for v in result["videos"]}
+    assert len(videos) == len(result["videos"]) == 1000
+    assert videos["00000000000"]["title"] == "Video 0"
+    assert videos["00000000001"]["title"] == "TR Video 1"
+    assert videos["00000000001"]["views"] == 2
+    assert len(videos["00000000001"]["points"]) == 2
+    assert client.post(url, json={"query": "@test", "limit": 1001}).status_code == 422

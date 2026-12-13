@@ -5,11 +5,12 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import FileResponse, JSONResponse, RedirectResponse
@@ -232,10 +233,7 @@ def preview():
         return report(db, save(db, collectors.sample()))
 
 
-class Query(BaseModel):
-    query: str = Field(max_length=300)
-    shorts: bool = False
-    limit: int = Field(default=60, ge=1, le=240)
+Query = studio.Scan
 
 
 @app.post(prefix + "/resolve")
@@ -248,11 +246,7 @@ def resolve(body: Query):
         raise HTTPException(409, "busy")
     try:
         try:
-            data = (
-                collectors.collect(url)
-                if not body.shorts and body.limit == 60
-                else collectors.collect(url, body.shorts, body.limit)
-            )
+            data = collectors.collect(url, body.shorts, body.limit, body.lang)
         except Exception:
             raise HTTPException(502, "unavailable") from None
         with database() as db:
@@ -262,7 +256,7 @@ def resolve(body: Query):
 
 
 @app.post(prefix + "/{cid}/sync")
-def sync(cid: str):
+def sync(cid: str, lang: Literal["tr", "en"] = "tr"):
     with database() as db:
         channel(db, cid)
     if cid == "demo" or cid.startswith("csv-"):
@@ -276,7 +270,7 @@ def sync(cid: str):
         ]
     for fmt in formats:
         result = resolve(
-            Query(query="https://youtube.com/channel/" + cid, shorts=fmt == "short")
+            Query(query="https://youtube.com/channel/" + cid, shorts=fmt == "short", lang=lang)
         )
     return result
 

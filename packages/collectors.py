@@ -72,7 +72,45 @@ def normalize(raw):
     return "https://www.youtube.com/" + path + "/videos"
 
 
-def collect(url, shorts=False, limit=60):
+def _listing(url, opts, lang):
+    # Localized counts and relative dates are unreliable. Only overlay text by ID.
+    opts["extractor_args"]["youtube"] = {"lang": ["en"]}
+    with YoutubeDL(opts) as client:
+        info = client.extract_info(url, download=False)
+    if lang == "en":
+        return info
+    localized = dict(
+        opts,
+        no_warnings=True,
+        extractor_retries=0,
+        retries=0,
+        extractor_args={"youtube": {"lang": [lang]}},
+    )
+    try:
+        with YoutubeDL(localized) as client:
+            translated = client.extract_info(url, download=False)
+        if translated.get("channel_id") != info.get("channel_id"):
+            return info
+        by_id = {v["id"]: v for v in translated["entries"] if v and v.get("id")}
+    except Exception:
+        return info
+    if info.get("channel_id") and translated.get("channel"):
+        info["channel"] = translated["channel"]
+    for item in info["entries"]:
+        if not item or not (match := by_id.get(item.get("id"))):
+            continue
+        if match.get("title"):
+            item["title"] = match["title"]
+        if (
+            item.get("channel_id")
+            and item["channel_id"] == match.get("channel_id")
+            and match.get("channel")
+        ):
+            item["channel"] = match["channel"]
+    return info
+
+
+def collect(url, shorts=False, limit=60, lang="tr"):
     if shorts:
         url = url.removesuffix("/videos") + "/shorts"
     opts = dict(
@@ -84,8 +122,7 @@ def collect(url, shorts=False, limit=60):
         extractor_retries=1,
         extractor_args={"youtubetab": {"approximate_date": ["true"]}},
     )
-    with YoutubeDL(opts) as client:
-        info = client.extract_info(url, download=False)
+    info = _listing(url, opts, lang)
     cid = info["channel_id"]
     if not re.fullmatch("UC[a-zA-Z0-9_-]{22}", cid):
         raise ValueError
@@ -161,17 +198,18 @@ def sample():
     )
 
 
-def search(query, enrich=False):
-    with YoutubeDL(
+def search(query, enrich=False, lang="tr"):
+    result = _listing(
+        "ytsearch20:" + query,
         {
             "quiet": True,
             "extract_flat": True,
             "socket_timeout": 10,
             "extractor_retries": 1,
             "extractor_args": {"youtubetab": {"approximate_date": ["true"]}},
-        }
-    ) as client:
-        result = client.extract_info("ytsearch20:" + query, download=False)
+        },
+        lang,
+    )
     items = [
         dict(
             id=e["id"],
@@ -194,7 +232,9 @@ def search(query, enrich=False):
         ids = list(dict.fromkeys(v["channel_id"] for v in items if v["channel_id"]))[:5]
         for cid in ids:
             try:
-                channel = collect(normalize("https://youtube.com/channel/" + cid), limit=1)
+                channel = collect(
+                    normalize("https://youtube.com/channel/" + cid), limit=1, lang="en"
+                )
             except Exception:
                 continue
             for v in items:

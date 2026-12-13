@@ -28,7 +28,7 @@ def process(api, job):
     try:
         body = api.Query.model_validate_json(job["query"])
         url = collectors.normalize(body.query)
-        data = collectors.collect(url, body.shorts, body.limit)
+        data = collectors.collect(url, body.shorts, body.limit, body.lang)
     except ValueError:
         code = "invalid"
     except Exception:
@@ -86,7 +86,8 @@ async def lifetime(app):
 class Scan(BaseModel):
     query: str = Field(max_length=300)
     shorts: bool = False
-    limit: int = Field(default=60, ge=1, le=240)
+    limit: int = Field(default=60, ge=1, le=1000)
+    lang: Literal["tr", "en"] = "tr"
 
 
 @router.post("/jobs", status_code=202)
@@ -479,7 +480,7 @@ def live(body: Scan, enrich: bool = False):
     if not body.query.strip():
         raise HTTPException(422, "invalid")
     try:
-        return collectors.search(body.query, enrich)
+        return collectors.search(body.query, enrich, body.lang)
     except Exception:
         raise HTTPException(502, "unavailable") from None
 

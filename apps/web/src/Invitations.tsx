@@ -7,7 +7,12 @@ type Summary = {
   manager: boolean;
   remaining: number | null;
   quota: number;
-  active: { id: string; expires: number; issuer: string | null }[];
+  active: {
+    id: string;
+    expires: number;
+    mine: boolean;
+    issuer: string | null;
+  }[];
   joined: number;
   recent: { joined: number; issuer: string | null; guest: string }[];
 };
@@ -65,6 +70,25 @@ export function Invitations({ lang }: { lang: Lang }) {
       setNote(tr ? "Kopyalandı" : "Copied");
     } catch {
       setNote(tr ? "Bağlantıyı seçip kopyala." : "Select and copy the link.");
+    }
+  }
+  async function copyExisting(id: string) {
+    setBusy(true);
+    setNote("");
+    setIssued(undefined);
+    try {
+      const invitation = await call("auth/invites/" + id + "/copy", "POST");
+      setIssued(invitation);
+      await copy(location.origin + "/app/#invite=" + invitation.code);
+    } catch {
+      setNote(
+        tr
+          ? "Davet alınamadı. Kullanılmış veya süresi dolmuş olabilir."
+          : "Invitation unavailable. It may have been used or expired.",
+      );
+      await refresh().catch(() => {});
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -144,8 +168,8 @@ export function Invitations({ lang }: { lang: Lang }) {
       )}
       <p>
         {tr
-          ? "Her bağlantı tek kişilik ve 24 saat geçerli. Bağlantıyı yalnızca oluşturduğun anda görebilirsin."
-          : "Each link works once and expires after 24 hours. It is only visible when created."}
+          ? "Her bağlantı tek kişilik ve 24 saat geçerli. Aktif davetlerini tekrar kopyalamak ek hak kullanmaz."
+          : "Each link works once and expires after 24 hours. Copying an active invitation uses no extra slots."}
       </p>
       <div className="controls">
         <button
@@ -193,6 +217,16 @@ export function Invitations({ lang }: { lang: Lang }) {
             {item.id.slice(0, 8)} · {tr ? "Son kullanım" : "Expires"}{" "}
             {new Date(item.expires * 1000).toLocaleString(lang)}
           </span>
+          {item.mine && (
+            <button
+              className="outline"
+              disabled={busy}
+              onClick={() => copyExisting(item.id)}
+            >
+              <Copy />
+              {tr ? "Tekrar kopyala" : "Copy again"}
+            </button>
+          )}
           <button
             className="outline"
             disabled={busy}

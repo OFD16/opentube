@@ -91,6 +91,88 @@ const duration = (s: number | null) =>
         .join(":");
 import { Accounts, SignOut } from "./Accounts";
 import { Overview, type OverviewRow } from "./Overview";
+const scanLimits = [60, 120, 240, 500, 1000];
+function ChannelScan({
+  channel,
+  lang,
+  loading,
+  onScan,
+}: {
+  channel: Report;
+  lang: "tr" | "en";
+  loading: boolean;
+  onScan: (mode: string) => Promise<Report | undefined>;
+}) {
+  const tr = lang === "tr";
+  const [kind, setKind] = useState(
+    channel.videos.some((v) => v.format === "video") ? "video" : "short",
+  );
+  const [limit, setLimit] = useState(0);
+  const [added, setAdded] = useState<number | null>(null);
+  const count = channel.videos.filter((v) => v.format === kind).length;
+  const depth = limit || scanLimits.find((n) => n > count) || 1000;
+  return (
+    <div className="controls">
+      <select
+        aria-label={tr ? "İçerik türü" : "Content type"}
+        disabled={loading}
+        value={kind}
+        onChange={(e) => {
+          setKind(e.target.value);
+          setLimit(0);
+          setAdded(null);
+        }}
+      >
+        <option value="video">Video</option>
+        <option value="short">Shorts</option>
+      </select>
+      <select
+        aria-label={tr ? "Kanal tarama sınırı" : "Channel scan limit"}
+        disabled={loading}
+        value={depth}
+        onChange={(e) => {
+          setLimit(Number(e.target.value));
+          setAdded(null);
+        }}
+      >
+        {scanLimits.map((n) => (
+          <option key={n} value={n}>
+            {tr ? "Son" : "Latest"} {n}
+          </option>
+        ))}
+      </select>
+      <button
+        className="primary"
+        disabled={loading}
+        onClick={async () => {
+          setAdded(null);
+          const next = await onScan(kind + ":" + depth);
+          if (next) {
+            const ids = new Set(channel.videos.map((v) => v.id));
+            setAdded(next.videos.filter((v) => !ids.has(v.id)).length);
+            setLimit(0);
+          }
+        }}
+      >
+        {depth > count
+          ? tr
+            ? "Daha fazla tara"
+            : "Scan more"
+          : tr
+            ? "Yeniden tara"
+            : "Rescan"}
+      </button>
+      <small role="status">
+        {tr ? count + " kayıtlı" : count + " saved"}
+        {added !== null &&
+          (tr
+            ? " · " + added + " yeni video eklendi"
+            : " · " + added + " new videos added")}
+      </small>
+    </div>
+  );
+}
+
 function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
   const [lang, setLang] = useState<"tr" | "en">(
       localStorage.lang === "en" ? "en" : "tr",
@@ -149,12 +231,13 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
           year: "numeric",
         })
       : "—";
-  async function scan(query: string) {
-    const [kind, limit] = scanMode.split(":");
+  async function scan(query: string, mode = scanMode) {
+    const [kind, limit] = mode.split(":");
     const { job_id } = await call("jobs", "POST", {
       query,
       shorts: kind === "short",
       limit: Number(limit),
+      lang,
     });
     setJob(job_id);
     try {
@@ -203,6 +286,7 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
         navigate(0);
         setSingle(inspect);
       }
+      return result;
     } catch (e) {
       const k = (e as Error).message;
       setError(
@@ -451,11 +535,9 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
                 onChange={(e) => setScanMode(e.target.value)}
               >
                 {[
-                  "video:60",
-                  "video:120",
-                  "video:240",
+                  ...scanLimits.map((n) => "video:" + n),
                   "short:30",
-                  "short:60",
+                  ...scanLimits.map((n) => "short:" + n),
                 ].map((o) => (
                   <option key={o} value={o}>
                     {o
@@ -645,7 +727,7 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
                         {c.name} {c.id === "demo" && <em>{t.demo}</em>}
                       </h1>
                       <small>
-                        {c.handle || c.id} · {c.scanned} {t.scanned}
+                        {c.handle || c.id} · {c.videos.length} {t.scanned}
                       </small>
                     </div>
                     <a
@@ -668,7 +750,11 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
                         title={t.sync}
                         onClick={() =>
                           run(
-                            () => request(api + "/" + c.id + "/sync", "POST"),
+                            () =>
+                              request(
+                                api + "/" + c.id + "/sync?lang=" + lang,
+                                "POST",
+                              ),
                             false,
                           )
                         }
@@ -695,6 +781,29 @@ function App({ user, canInvite }: { user?: string; canInvite?: boolean }) {
                   </div>
                   {page === 0 && (
                     <>
+                      {c.id.startsWith("UC") && (
+                        <ChannelScan
+                          key={c.id}
+                          channel={c}
+                          lang={lang}
+                          loading={loading}
+                          onScan={(mode) =>
+                            run(async () => {
+                              const updated = await scan(
+                                "https://www.youtube.com/channel/" + c.id,
+                                mode,
+                              );
+                              if (updated) {
+                                setFmt(mode.split(":")[0]);
+                                setFilter("");
+                                setDays(0);
+                                setOffset(0);
+                              }
+                              return updated;
+                            }, false)
+                          }
+                        />
+                      )}
                       {activity &&
                         (!activity.worker ||
                           !!activity.active ||

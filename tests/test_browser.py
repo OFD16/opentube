@@ -580,6 +580,10 @@ def test_invitation_link(tmp_path, monkeypatch):
         owner.locator("nav").get_by_text("Ayarlar").click()
         owner.get_by_text("Davet oluştur").click()
         link = owner.locator(".inviteLink input").input_value()
+        owner.reload()
+        owner.locator("nav").get_by_text("Ayarlar").click()
+        owner.get_by_role("button",name="Tekrar kopyala",exact=True).click()
+        expect(owner.locator(".inviteLink input")).to_have_value(link)
         guest = browser.new_page()
         guest.set_default_timeout(6500)
         guest.goto(link)
@@ -597,7 +601,7 @@ def test_invitation_link(tmp_path, monkeypatch):
         expect(guest.get_by_text("Davet oluştur")).to_be_disabled()
         expect(guest.locator(".inviteStats strong").first).to_have_text("0 / 3")
         guest.on("dialog", lambda d: d.accept())
-        guest.locator(".inviteRow button").first.click()
+        guest.locator(".inviteRow").get_by_text("İptal et").first.click()
         expect(guest.locator(".inviteStats strong").first).to_have_text("1 / 3")
         expect(guest.get_by_text("Davet oluştur")).to_be_enabled()
         owner.locator(".invites").get_by_text("Yenile").click()
@@ -635,3 +639,36 @@ def test_extension_guide_tab(tmp_path):
             guide.close()
             page.close()
         browser.close()
+
+
+def test_channel_depth(tmp_path):
+    with server(tmp_path) as url, sync_playwright() as pw:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        data = httpx.get(url + "/api/v1/sample").json()
+        data["id"] = "UC" + "a" * 22
+        expanded = dict(data, videos=data["videos"] + [dict(data["videos"][0], id="new")])
+        for width in [390, 1440]:
+            page = browser.new_page(viewport={"width": width, "height": 880})
+            page.set_default_timeout(5000)
+            page.route("**/api/v1/sample", lambda r: r.fulfill(json=data))
+            page.route("**/api/v1/jobs", lambda r: r.fulfill(json={"job_id": "test"}))
+            page.route(
+                "**/api/v1/jobs/test",
+                lambda r: r.fulfill(json={"status": "succeeded", "channel": data["id"]}),
+            )
+            page.route("**/channels/*/videos", lambda r: r.fulfill(json=expanded))
+            page.goto(url)
+            page.locator(".trySample").click()
+            page.get_by_label("Kanal tarama sınırı").select_option("1000")
+            with page.expect_request("**/api/v1/jobs") as job:
+                page.get_by_text("Daha fazla tara", exact=True).click()
+            assert job.value.post_data_json == dict(
+                query="https://www.youtube.com/channel/" + data["id"],
+                limit=1000,
+                shorts=False,
+                lang="tr",
+            )
+            page.get_by_text("1 yeni video eklendi").wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth") <= width
+            page.close()
