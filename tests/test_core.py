@@ -1,0 +1,99 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from apps.api import main
+from packages import collectors
+from packages.analytics import measure
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "folder", tmp_path)
+    return TestClient(main.app)
+
+
+def test_sample(client):
+    assert client.get("/health/ready").json()["ok"]
+    data = client.get("/api/v1/sample").json()
+    target = next(v for v in data["videos"] if v["views"] == 85000)
+    assert (target["score"], target["n"], target["baseline"]) == (8.5, 5, 10000)
+    assert client.get(main.prefix).json() == []
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "https://youtube.com.evil.com/@test",
+        "https://127.0.0.1",
+        "@abc/videos",
+        "https://youtube.com/watch?v=x",
+        "https://youtube.com/@a%2Fb",
+    ],
+)
+def test_invalid(client, raw):
+    assert client.post(main.prefix + "/resolve", json={"query": raw}).status_code == 422
+
+
+def test_history(client, monkeypatch):
+    cid = "UC" + "x" * 22
+
+    def fixture(url):
+        assert url in [
+            "https://www.youtube.com/@test/videos",
+            "https://www.youtube.com/channel/" + cid + "/videos",
+        ]
+        return cid, "Test", "@test", None, collectors.sample()[-1]
+
+    monkeypatch.setattr(collectors, "collect", fixture)
+    path = main.prefix + "/" + cid
+    assert client.post(main.prefix + "/resolve", json={"query": "@test"}).json()["id"] == cid
+    assert client.put(path + "/watch", json={"followed": True}).json()["followed"]
+    result = client.post(path + "/sync").json()
+    assert len(result["videos"]) == 18
+    assert result["followed"] and len(result["videos"][0]["points"]) == 2
+    assert len(client.get(path + "/history").json()) == 2
+
+    def fail(url):
+        raise ValueError
+
+    monkeypatch.setattr(collectors, "collect", fail)
+    assert client.post(path + "/sync").status_code == 502
+    assert client.get(path + "/videos").json() == result
+    assert client.delete(path).is_success
+    assert client.get(main.prefix).json() == []
+
+
+def test_missing_and_age():
+    rows = [
+        dict(
+            id=i, format="video", published=100, captured=200000, views=v, points=[(200000, v)]
+        )
+        for i, v in enumerate([85000, 8000, 9000, 10000, 11000, 12000])
+    ]
+    assert measure(rows)[0]["score"] == 8.5
+    rows[-1].update(format="short")
+    assert measure(rows)[0]["score"] is None
+    rows[-1].update(format="video", points=[(250000, 14000)])
+    assert measure(rows)[0]["score"] is None
+    rows[-1]["points"].append((201000, 12000))
+    assert measure(rows)[0]["score"] == 8.5
+    rows[0]["views"] = None
+    assert measure(rows)[0]["score"] is None
+    for row in rows:
+        row.update(views=0, points=[(200000, 0)])
+    assert measure(rows)[0]["score"] is None
+
+
+def test_restore(client, tmp_path):
+    from apps.api.storage import copy_database
+
+    path = main.prefix + "/demo"
+    original = client.put(path + "/watch", json={"followed": True}).json()
+    source = tmp_path / "opentube.db"
+    backup = tmp_path / "copy.db"
+    copy_database(source, backup)
+    with pytest.raises(FileExistsError):
+        copy_database(backup, source)
+    source.rename(tmp_path / "previous.db")
+    copy_database(backup, source)
+    assert client.get(path + "/videos").json() == original

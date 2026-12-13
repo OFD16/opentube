@@ -1,0 +1,17 @@
+# Local security
+
+OpenTube Community currently trusts the local OS user. Bind to loopback only. Avoid exposure to a LAN, public reverse proxy or untrusted local users. The dashboard has no application login. Run only trusted database backups and process permitted media. Keep the OS, FFmpeg and upstream metadata dependencies updated.
+
+The database may contain private interests, message history and recipients. Protect data, backups and the credential directory. The local encryption key is stored separately from SQLite alongside the encrypted profiles. Anyone reading the whole vault can recover those profiles. Delete compromised profiles and rotate credentials at the provider.
+
+Real thumbnail requests contact YouTube directly from the browser. Channel scans, live searches, public details and selected automations contact external sources. Provider tests, model requests and approved mail operations use configured endpoints. No platform account or telemetry service is required.
+
+For private reporting, contact the repository owner directly. Omit keys, full profiles and database files from reports.
+
+## Local account mode
+
+The accounts Compose file uses HTTP on loopback with Secure cookies disabled for that environment. Keep it on a trusted device. Cookies share a hostname across ports. Avoid running untrusted local services on that hostname. Registration accepts unverified email addresses. Use invite-only mode for shared machines. There is no automated password recovery.
+
+Each user has a separate SQLite directory and vault under a server-generated workspace ID. Passwords use Argon2id. Session tokens expire after 12 hours. Logout invalidates the token. Use DELETE /api/v1/auth/session?all_devices=true to revoke all sessions for the current account. The host operator has access to all volumes.
+
+Public deployment needs additional work including a trusted TLS endpoint, Secure cookies, an explicit host and origin configuration, abuse limits, operational monitoring and tested backups. Keep provider allowlists narrow. Local MCP access is intended for the single-user instance.

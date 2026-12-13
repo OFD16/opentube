@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/__pycache__
+.venv
+data
+.git
+.env
+docs
+tests
+.secrets
+backups
+
+.env.*
+*.db
+*.pem
+*.key

@@ -1,0 +1,14 @@
+services:
+  opentube:
+    build:
+      args:
+        SPEECH: "1"
+    environment:
+      OPENTUBE_WHISPER_DIR: /models/whisper
+    volumes:
+      - type: bind
+        source: ${WHISPER_MODEL_DIR:-./data/whisper-tiny}
+        target: /models/whisper
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,21 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.6"
+      - run: npm ci && npx prettier --check src && npm run build
+        working-directory: apps/web
+      - run: uv sync --frozen --python 3.12 && uv run ruff check && uv run playwright install --with-deps chromium
+      - run: uv run python -m pytest -q
+      - run: uv run python tests/compose_check.py
+      - run: uv run python tests/accounts_check.py

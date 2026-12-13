@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+data/
+node_modules/
+dist/
+.env
+*.log
+.secrets/
+backups/
+
+# Internal project brief and session log
+docs/PLAN.tr.md
+docs/PROGRESS.md
+.env.*
+!.env.example
+*.db
+*.sqlite*
+*.pem
+*.key
+
+*.db-*
+*.pfx
+*.p12

@@ -1,0 +1,26 @@
+name: opentube-accounts
+services:
+  accounts:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OPENTUBE_ACCOUNTS_PORT:-3002}:3000"
+    environment:
+      OPENTUBE_ACCOUNTS: "1"
+      OPENTUBE_SIGNUP: "${OPENTUBE_SIGNUP:-open}"
+      OPENTUBE_SECURE_COOKIE: "0"
+      OPENTUBE_AI_ENDPOINTS: "${OPENTUBE_AI_ENDPOINTS:-}"
+      OPENTUBE_SMTP_HOST: "${OPENTUBE_SMTP_HOST:-}"
+    volumes:
+      - account_data:/app/data
+      - account_vault:/app/.secrets
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health/ready')"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+volumes:
+  account_data:
+  account_vault:

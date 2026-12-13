@@ -1,0 +1,221 @@
+import os
+import socket
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+import httpx
+from playwright.sync_api import expect, sync_playwright
+
+
+@contextmanager
+def server(folder):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "apps.api.main:app", "--port", str(port)],
+        env={**os.environ, "DATA_DIR": str(folder)},
+    )
+    try:
+        with httpx.Client() as http:
+            for _ in range(100):
+                try:
+                    if http.get(url + "/health/ready").is_success:
+                        break
+                except httpx.ConnectError:
+                    time.sleep(0.1)
+            else:
+                raise RuntimeError("Server failed")
+        yield url
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+def test_dashboard(tmp_path):
+    with sync_playwright() as pw:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        with server(tmp_path) as url:
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            page.goto(url)
+            expect(page.locator("tbody tr").first).to_contain_text("8,5×")
+            page.get_by_text("Takip et", exact=True).click()
+            expect(page.get_by_text("Takip ediliyor")).to_be_visible()
+            page.screenshot(path="data/desktop.png")
+            page.locator("tbody button").first.click()
+            expect(page.locator("dialog")).to_contain_text("10.000")
+            page.keyboard.press("Escape")
+            page.get_by_text("Öne çıkanlar", exact=True).click()
+            expect(page.locator("tbody tr")).to_have_count(1)
+            page.get_by_text("EN", exact=True).click()
+            expect(page.locator("tbody")).to_contain_text("8.5×")
+            with page.expect_download() as dl:
+                page.get_by_label("Download CSV").click()
+            assert len(dl.value.path().read_text(encoding="utf-8").splitlines()) == 2
+        with server(tmp_path) as url:
+            page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True)
+            page.goto(url)
+            expect(page.get_by_text("Takip ediliyor")).to_be_visible()
+            page.screenshot(path="data/mobile.png", full_page=True)
+            assert page.evaluate("document.documentElement.scrollWidth") <= 390
+            assert page.locator("tbody tr").first.locator("td").last.bounding_box()["x"] < 340
+            page.get_by_placeholder("Video ara").fill("kuzey")
+            expect(page.locator("tbody tr")).to_have_count(1)
+            page.get_by_label("Menü").click()
+            page.get_by_text("Takip listem").click()
+            expect(page.locator("article")).to_contain_text("Atlas Films")
+        browser.close()
+
+
+def test_layout_and_comparison(tmp_path):
+    with sync_playwright() as pw, server(tmp_path) as url:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        page = browser.new_page()
+        data = httpx.get(url + "/api/v1/sample").json()
+        data["videos"][2]["title"] = "A"
+        data["videos"][9]["title"] = "Long video title " * 10
+        data["videos"][10]["title"] = "X" * 110
+        page.route("**/api/v1/sample", lambda route: route.fulfill(json=data))
+        page.goto(url)
+        expect(page.locator(".thumb")).to_have_count(10)
+        for width in [1440, 930, 680, 390, 360]:
+            page.set_viewport_size({"width": width, "height": 880})
+            for selector in [".thumb", ".video-title"]:
+                lefts = page.locator(selector).evaluate_all(
+                    "els => els.map(e=>e.getBoundingClientRect().left)"
+                )
+                assert max(lefts) - min(lefts) < 1
+            assert page.locator(".scroll").evaluate("e=>e.scrollWidth<=e.clientWidth")
+            if width in [390, 1440]:
+                page.locator(".table").screenshot(path=f"data/list-{width}.png")
+            page.locator(".video-link").first.click()
+            dialog = page.locator("dialog")
+            dialog.locator("h2").click()
+            expect(dialog).to_be_visible()
+            page.mouse.click(5, 5)
+            expect(dialog).to_have_count(0)
+        page.set_viewport_size({"width": 1300, "height": 900})
+        now = int(time.time())
+        records = [
+            dict(
+                data,
+                id=str(i),
+                name=f"Channel {i}",
+                subscribers=1000 * i,
+                videos=[
+                    dict(data["videos"][0], views=v, published=now - days * 86400)
+                    for v, days in [(500 * i, 2), (1000, 40), (None, 1)]
+                ],
+            )
+            for i in (1, 2)
+        ]
+        page.route("**/api/v1/channels", lambda route: route.fulfill(json=records))
+        for row in records:
+            page.route(
+                "**/channels/" + row["id"] + "/videos",
+                lambda route, request, row=row: route.fulfill(json=row),
+            )
+        page.reload()
+        expect(page.locator("h1")).to_contain_text("Channel 1")
+        page.get_by_text("Karşılaştır", exact=True).click()
+        expect(page.locator(".metric").nth(2).locator("strong")).to_have_text(
+            ["1.500", "2.000"]
+        )
+        page.get_by_label("Yayın dönemi").select_option("7")
+        expect(page.locator(".metric").nth(2).locator("strong")).to_have_text(["500", "1.000"])
+        expect(page.locator(".metric").last.locator("strong")).to_have_text(["500", "500"])
+        page.get_by_label("Kanal 1", exact=True).select_option("2")
+        expect(page.locator(".metric").nth(2).locator("strong")).to_have_text(["1.000", "500"])
+        browser.close()
+
+
+def test_studio_ui(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENTUBE_VAULT", str(tmp_path / "vault"))
+    with sync_playwright() as pw, server(tmp_path) as url:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        page = browser.new_page(viewport={"width": 1366, "height": 830})
+        page.set_default_timeout(6500)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.get_by_text("Takip et", exact=True).click()
+        expect(page.get_by_text("Takip ediliyor")).to_be_visible()
+        page.locator(".video-link").first.click()
+        page.get_by_text("Yorumlar", exact=True).click()
+        expect(page.locator("dialog")).to_contain_text("Kamera ayarları")
+        page.keyboard.press("Escape")
+
+        def go(name):
+            page.locator("nav").get_by_text(name, exact=True).click()
+            expect(page.locator("h1")).to_contain_text(name)
+
+        go("Keşfet")
+        expect(page.locator(".hit")).to_have_count(18)
+        page.on("dialog", lambda d: d.accept("Tests"))
+        page.locator(".hit button").first.click()
+        expect(page.locator(".hit").first).to_contain_text("Tests")
+        go("Koleksiyonlar")
+        expect(page.locator(".hit")).to_have_count(1)
+        go("Otomasyonlar")
+        page.get_by_label("Son kaç saat").fill("2000")
+        page.get_by_text("Önizle", exact=True).click()
+        expect(page.locator(".preview")).to_contain_text("Europe/Istanbul")
+        page.screenshot(path="data/automation.png")
+        page.get_by_text("Onayla ve etkinleştir").click()
+        page.get_by_text("Şimdi çalıştır").click()
+        expect(page.get_by_text("Tamamlandı", exact=False)).to_be_visible(timeout=16000)
+        go("Bildirimler")
+        expect(page.locator(".studio")).to_contain_text("Kuzey ışıklarının peşinde")
+        go("Sohbet")
+        page.locator("textarea").fill("Her gün 09.00 takip listem son 24 saat 5×")
+        page.get_by_text("Kural taslağı").click()
+        expect(page.locator(".preview")).to_contain_text("≥ 5×")
+        for name in ["Ayarlar", "Medya analizi", "Otomasyonlar", "Keşfet"]:
+            go(name)
+            if name == "Medya analizi":
+                page.get_by_text("Yorumları yapıştır", exact=True).click()
+                page.get_by_label("Yorumları yapıştır").fill(
+                    "Harika mikrofon!\nMikrofon çalışmıyor mu?"
+                )
+                page.get_by_text("Yerel analiz yap", exact=True).click()
+                page.get_by_text("Şikâyet · 1", exact=True).click()
+                expect(page.locator(".inspector")).to_contain_text("#2 · Mikrofon")
+                expect(
+                    page.locator(".inspector p").filter(has_text="Harika mikrofon")
+                ).to_have_count(0)
+            page.set_viewport_size({"width": 390, "height": 810})
+            page.screenshot(path=f"data/studio-{name}.png", full_page=True)
+            assert page.evaluate("document.documentElement.scrollWidth") <= 390
+            page.set_viewport_size({"width": 1366, "height": 830})
+        assert not errors
+        browser.close()
+
+
+def test_group_selection(tmp_path):
+    with sync_playwright() as pw, server(tmp_path) as url:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        page = browser.new_page()
+        page.set_default_timeout(6000)
+        page.goto(url)
+        page.get_by_text("Takip et", exact=True).click()
+        expect(page.get_by_text("Takip ediliyor")).to_be_visible()
+        page.locator("nav").get_by_text("Takip listem").click()
+        page.once("dialog", lambda d: d.accept("Travel"))
+        page.get_by_text("+ Yeni grup", exact=True).click()
+        page.get_by_text("Gruptaki kanalları düzenle").click()
+        page.get_by_label("Atlas Films").check()
+        page.get_by_text("Kaydet", exact=True).click()
+        expect(page.locator(".item")).to_have_count(1)
+        page.locator("nav").get_by_text("Otomasyonlar").click()
+        page.get_by_label("Takip grubu").select_option(label="Travel")
+        page.get_by_text("Önizle", exact=True).click()
+        expect(page.locator(".preview")).to_contain_text("Travel")
+        browser.close()

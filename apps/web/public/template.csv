@@ -1,0 +1,3 @@
+channel,id,title,published,seconds,format,views,subscribers
+Example,1,Video A,2025-10-01,120,video,8000,10000
+Example,2,Video B,2025-10-02,45,short,12000,10000
