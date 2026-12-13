@@ -46,3 +46,43 @@ The default stdio server exposes read-only tools. Public transcript, details, th
 For local Streamable HTTP, set OPENTUBE_MCP_TOKEN to a strong random secret of at least 32 characters and run `uv run python -m apps.mcp_server --http`. The endpoint is http://127.0.0.1:3030/mcp. Use the Authorization bearer header. This local endpoint does not provide remote TLS termination or OAuth. External checks on Windows used MCP Inspector 2.19.0 to call generate_report over stdio and list 23 read-only tools over authenticated HTTP. MCPorter called detect_outliers over stdio. Use an absolute project directory as shown above when your client starts outside the repository. These checks used synthetic channel data.
 
 The send_report tool requires both write and delivery scopes. It proposes a PDF for the saved recipient. Review the address and report in Settings before approval. Changed snapshots or recipients invalidate the request. Delivery consumes approval before contacting SMTP. Check delivery status before retrying after a network error. Use MCP with the Community workspace only.
+
+### MCP client setup and compatibility
+
+Use the Community source installation for these examples. Run the dashboard and MCP process under the same trusted user, with matching absolute DATA_DIR and OPENTUBE_VAULT paths when overriding the defaults. A separate container volume will not be visible to a host-side process. Keep write permissions disabled unless needed.
+
+| Client | Version checked | Result on Windows |
+| --- | --- | --- |
+| MCP Inspector | 2.19.0 | stdio report and authenticated HTTP discovery passed |
+| MCPorter | 0.18.0 | stdio outlier request passed |
+| Codex CLI | 0.177.1 | Isolated app-server profile discovered all 23 read tools including generate_report |
+| VS Code | 1.150.0 | Setup example only |
+| Claude Desktop | 19.9903.1.0 | Setup example only |
+| Claude Code, Cursor, Open WebUI | Unverified | Setup examples only |
+
+For Codex CLI, replace the directory and run the following commands in the intended profile.
+
+```sh
+codex mcp add opentube -- uv --directory /absolute/path/to/opentube run python -m apps.mcp_server
+codex mcp list
+```
+
+For [Claude Code](https://code.claude.com/docs/en/mcp) the local stdio example is `claude mcp add --transport stdio opentube -- uv --directory /absolute/path/to/opentube run python -m apps.mcp_server`. For [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers), merge the mcpServers entry above into the desktop configuration. For Cursor versions accepting mcpServers, merge it into the workspace's .cursor/mcp.json. Prefer an absolute uv executable path when a GUI cannot find the command.
+
+For [VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), use the following workspace .vscode/mcp.json entry. Review the command before trusting it.
+
+```json
+{
+  "servers": {
+    "opentube": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/opentube", "run", "python", "-m", "apps.mcp_server"]
+    }
+  }
+}
+```
+
+For a same-host [Open WebUI](https://docs.openwebui.com/faq/) installation supporting Streamable HTTP and bearer authentication, use the local HTTP endpoint above and configure the token privately. A container has its own loopback network. Avoid exposing this endpoint publicly. Browser-hosted chat services have not been tested.
+
+To verify a connection, follow Atlas Films in the dashboard. Request search_channels, then generate_report with channel_id set to demo. The synthetic dataset contains 18 videos. A successful tool listing alone does not establish end-to-end model behavior.
