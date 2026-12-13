@@ -96,7 +96,9 @@ function App({ user }: { user?: string }) {
     t = messages[lang];
   const [dark, setDark] = useState(localStorage.theme === "dark"),
     [menu, setMenu] = useState(false),
-    [page, setPage] = useState(0),
+    [page, setPage] = useState(() =>
+      /^#video=[A-Za-z0-9_-]{11}$/.test(location.hash) ? 10 : 0,
+    ),
     [job, setJob] = useState(""),
     [scanMode, setScanMode] = useState("video:60"),
     [fmt, setFmt] = useState(""),
@@ -165,6 +167,8 @@ function App({ user }: { user?: string }) {
     }
   }
   function navigate(p: number) {
+    if (location.hash.startsWith("#video="))
+      history.replaceState(null, "", location.pathname + location.search);
     setFmt("");
     setPage(p);
     setMenu(false);

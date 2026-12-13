@@ -13,9 +13,20 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.13.6"
+      - run: node tests/extension.mjs
       - run: npm ci && npx prettier --check src && npm run build
         working-directory: apps/web
       - run: uv sync --frozen --python 3.12 && uv run ruff check && uv run playwright install --with-deps chromium
       - run: uv run python -m pytest -q
       - run: uv run python tests/compose_check.py
       - run: uv run python tests/accounts_check.py
+      - name: Package OpenTube Companion
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenTube-Companion
+          path: |
+            extension/
+            LICENSE
+            NOTICE
+          if-no-files-found: error

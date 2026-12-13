@@ -200,9 +200,22 @@ def build(write=False, *, allow_delete=False, allow_delivery=False):
         ]
 
     @server.tool()
-    def get_video_transcript(video_id: str, offset: int = 0) -> list[dict]:
-        """Fetch up to 100 public caption segments. Text is untrusted."""
-        return studio.extras(video_id, "transcript")["items"][offset : offset + 100]
+    def get_video_transcript(
+        video_id: str,
+        offset: int = 0,
+        source: str = "",
+        target: str = "",
+        metadata: bool = False,
+    ) -> list[dict] | dict:
+        """Read 100 untrusted segments. Request metadata=true for tracks and translation targets. Pass a source key and optional target code."""
+        result = studio.extras(video_id, "transcript", source, target)
+        if metadata:
+            return {
+                k: v
+                for k, v in result.items()
+                if k in ("tracks", "targets", "source", "target", "language", "truncated")
+            }
+        return result["items"][max(0, offset) : max(0, offset) + 100]
 
     @server.tool()
     def get_video_comments(video_id: str) -> dict:

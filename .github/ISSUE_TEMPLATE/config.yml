@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sorular ve fikirler / Questions and ideas
+    url: https://github.com/OFD16/opentube/discussions
+    about: Kurulum ve geliştirme hakkında konuş / Discuss setup and development
+  - name: Güvenlik / Security
+    url: https://github.com/OFD16/opentube/blob/main/SECURITY.md
+    about: Güvenlik sorunlarını özel bildir / Report security issues privately

@@ -1,0 +1,41 @@
+name: Hata bildir / Bug report
+description: Tekrarlanabilen bir sorun bildir / Report a reproducible problem
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Gizli bilgi veya güvenlik açığı paylaşma. / Keep secrets and security reports private. [Security](https://github.com/OFD16/opentube/blob/main/SECURITY.md)"
+  - type: dropdown
+    id: area
+    attributes:
+      label: Alan / Area
+      options:
+        - Web
+        - API
+        - MCP
+        - Chrome / Edge
+        - Altyazı / Captions
+        - Docker / Hosting
+        - Diğer / Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Sürüm ve ortam / Version and environment
+      placeholder: Commit, OS, browser, Community or accounts
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Tekrarlama adımları / Steps to reproduce
+      description: "Mümkünse örnek veri kullan. / Prefer synthetic data."
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Beklenen ve gerçekleşen / Expected and actual behavior
+    validations:
+      required: true

@@ -6,13 +6,14 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
+from itertools import islice
 from pathlib import Path
 from threading import Lock
 
 import httpx
 import imageio_ffmpeg
 from PIL import Image, ImageStat
-from youtube_transcript_api import YouTubeTranscriptApi
+from youtube_transcript_api import NoTranscriptFound, TranscriptsDisabled, YouTubeTranscriptApi
 from yt_dlp import YoutubeDL
 
 speech_lock = Lock()
@@ -218,7 +219,65 @@ def analyze(name, data, transcribe=False):
         }
 
 
-def extras(vid, kind):
+class CaptionUnavailable(ValueError):
+    pass
+
+
+def captions_for_video(vid, source="", target=""):
+    try:
+        tracks = list(YouTubeTranscriptApi().list(vid))
+    except (NoTranscriptFound, TranscriptsDisabled) as exc:
+        raise CaptionUnavailable() from exc
+    if not tracks:
+        raise CaptionUnavailable()
+
+    def key(track):
+        return ("auto:" if track.is_generated else "manual:") + track.language_code
+
+    if source:
+        selected = next((t for t in tracks if key(t) == source), None)
+        if selected is None:
+            raise CaptionUnavailable()
+    else:
+
+        def order(t):
+            lang = t.language_code.split("-")[0]
+            return ({"tr": 0, "en": 1}.get(lang, 2), t.is_generated)
+
+        selected = min(tracks, key=order)
+    targets = [
+        {"code": item.language_code, "name": item.language}
+        for item in selected.translation_languages
+        if item.language_code != selected.language_code
+    ]
+    if target and not any(item["code"] == target for item in targets):
+        raise CaptionUnavailable()
+    transcript = selected.translate(target) if target else selected
+    entries = [{"start": s.start, "text": s.text} for s in islice(transcript.fetch(), 2001)]
+    if not entries:
+        raise CaptionUnavailable()
+    return {
+        **language(entries[:2000]),
+        "truncated": len(entries) > 2000,
+        "tracks": [
+            {
+                "key": key(t),
+                "name": t.language,
+                "code": t.language_code,
+                "generated": t.is_generated,
+            }
+            for t in tracks
+        ],
+        "targets": targets,
+        "source": key(selected),
+        "target": target,
+        "language": target or selected.language_code,
+    }
+
+
+def extras(vid, kind, source="", target=""):
+    if kind == "transcript" and re.fullmatch(r"sample\d+", vid) and (source or target):
+        raise CaptionUnavailable()
     if re.fullmatch(r"sample\d+", vid):
         if kind == "thumbnail":
             raise ValueError()
@@ -257,12 +316,7 @@ def extras(vid, kind):
         res.raise_for_status()
         return palette(res.content)
     if kind == "transcript":
-        return language(
-            [
-                {"start": s.start, "text": s.text}
-                for s in YouTubeTranscriptApi().fetch(vid, languages=["tr", "en"])
-            ][:2000]
-        )
+        return captions_for_video(vid, source, target)
     with YoutubeDL(
         {
             "quiet": True,

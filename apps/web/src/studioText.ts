@@ -411,6 +411,30 @@ export const text = {
   start: ["Başlangıç", "Start"],
   all: ["Tüm formatlar", "All formats"],
   picked: ["Seçilen kanal", "Selected channel"],
+  checkedAt: ["Son kontrol", "Last checked"],
+  refreshNow: ["Şimdi yenile", "Refresh now"],
+  liveEvery: [
+    "Ekran açıkken 2 dakikada bir yenile",
+    "Refresh every 2 minutes while visible",
+  ],
+  captionTrack: ["Altyazı kaynağı", "Caption track"],
+  translateTo: ["Çeviri dili", "Translate to"],
+  originalText: ["Kaynak metin", "Original text"],
+  manualTrack: ["Yüklenmiş", "Uploaded"],
+  autoTrack: ["Otomatik", "Auto-generated"],
+  machineTranslation: [
+    "YouTube otomatik çevirisi",
+    "YouTube machine translation",
+  ],
+  segmentLimit: ["İlk 2.000 bölüm", "First 2,000 segments"],
+  captionBlocked: [
+    "YouTube bu bağlantıdan altyazı isteğini engelledi. Daha sonra tekrar dene veya izinli bir altyazı dosyası yükle.",
+    "YouTube blocked the caption request from this connection. Try again later or upload a permitted caption file.",
+  ],
+  noCaption: [
+    "Altyazı veya seçilen çeviri kullanılamıyor.",
+    "Captions or the selected translation are unavailable.",
+  ],
   modelOff: [
     "Model gerekmez. Kural seçili kanalları kapsar. E-posta video adlarını, ölçümleri ve bağlantıları içerir.",
     "No model needed. The rule covers the selected channels. Emails contain titles, metrics and links.",

@@ -9,6 +9,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
+from youtube_transcript_api import RequestBlocked
 
 from apps.api import accounts
 from packages import collectors, connect, insights, mcp_activity, media, reports, tenancy
@@ -450,12 +451,21 @@ def analyze(file: UploadFile, transcribe: bool = False):
 
 
 @router.get("/videos/{vid}/{kind}")
-def extras(vid: str, kind: Literal["transcript", "comments", "thumbnail", "details"]):
+def extras(
+    vid: str,
+    kind: Literal["transcript", "comments", "thumbnail", "details"],
+    source: str = "",
+    target: str = "",
+):
     try:
-        result = media.extras(vid, kind)
+        result = media.extras(vid, kind, source, target)
         if kind == "comments":
             result.update(insights.classify(result["items"]))
         return result
+    except RequestBlocked:
+        raise HTTPException(503, "captionBlocked") from None
+    except media.CaptionUnavailable:
+        raise HTTPException(422, "noCaption") from None
     except Exception:
         raise HTTPException(502, "unavailable") from None
 

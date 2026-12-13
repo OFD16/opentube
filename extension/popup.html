@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>OpenTube</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header><b>▶</b> OpenTube <button id="lang"></button></header>
+    <section><small id="current"></small><strong id="video"></strong></section>
+    <label
+      ><span id="destination"></span
+      ><select id="profile">
+        <option value="local"></option>
+        <option value="own"></option>
+        <option value="hosted"></option></select
+    ></label>
+    <label
+      ><span id="address"></span
+      ><input type="url" id="url" spellcheck="false" autocomplete="off"
+    /></label>
+    <p id="note"></p>
+    <button id="analyze"></button><button id="account"></button>
+    <p role="alert" id="error"></p>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

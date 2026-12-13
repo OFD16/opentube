@@ -42,13 +42,20 @@ export function MediaSources({
   channels: Channel[];
 }) {
   const t = translate(lang);
-  const [mode, select] = useState("savedSource"),
+  const [initial] = useState(
+    () => /^#video=([A-Za-z0-9_-]{11})$/.exec(location.hash)?.[1] || "",
+  );
+  const [mode, select] = useState(initial ? "linkSource" : "savedSource"),
     [cid, choose] = useState(c?.id || ""),
     [report, setReport] = useState(c),
-    [video, pick] = useState(""),
-    [url, write] = useState(""),
+    [video, pick] = useState(initial),
+    [url, write] = useState(initial ? "https://youtu.be/" + initial : ""),
     [error, fail] = useState(""),
     [revision, bump] = useState(0);
+  function clearLink() {
+    if (location.hash.startsWith("#video="))
+      history.replaceState(null, "", location.pathname + location.search);
+  }
   const list =
     channels.some((item) => item.id === c?.id) || !c
       ? channels
@@ -90,6 +97,7 @@ export function MediaSources({
               aria-pressed={mode === k}
               className={mode === k ? "primary" : "outline"}
               onClick={() => {
+                clearLink();
                 select(String(k));
                 pick("");
                 fail("");
@@ -156,6 +164,7 @@ export function MediaSources({
               aria-label={t("linkSource")}
               value={url}
               onChange={(e) => {
+                clearLink();
                 write(e.target.value);
                 pick("");
                 fail("");

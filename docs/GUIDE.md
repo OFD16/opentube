@@ -123,3 +123,8 @@ Open Settings → MCP connections on the Community dashboard to see active exter
 Streamable HTTP uses sessions. Initialize first, return the Mcp-Session-Id header on subsequent requests and send DELETE to end the session. Idle HTTP sessions expire after five minutes. An abruptly stopped MCP process can remain listed for up to 45 seconds plus the refresh interval.
 
 Names and versions are reported by clients and do not verify identity. The local mcp-activity.db stores session metadata, without bearer tokens, raw session headers, tool arguments or results. It is separate from workspace exports. On activity or refresh, the server retains the latest 100 closed sessions within seven days. Clear history removes closed records only.
+
+
+## Browser companion and multilingual captions
+
+See the [installation, privacy and API guide](EXTENSION.md). In Media analysis or a video dialog choose Transcript to load available caption tracks. Select an uploaded or automatic source, then a translation if supplied by YouTube. Changing the selection recalculates metrics for the first 2,000 segments. Use AI suggestions separately to interpret the selected text. The two-minute refresh option is limited to visible comments and details views.

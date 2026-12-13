@@ -1,5 +1,11 @@
 # OpenTube
 
+[Contributing](CONTRIBUTING.md) · [Katkı rehberi](docs/CONTRIBUTING.tr.md) · [Chrome / Edge](docs/EXTENSION.md) · [Discussions](https://github.com/OFD16/opentube/discussions) · [Report an issue](https://github.com/OFD16/opentube/issues/new/choose)
+
+**OpenTube Companion** opens the current YouTube video in a separate analysis window. Load the [extension folder](extension/) unpacked and select a local or HTTPS workspace. Captions support available YouTube languages and translations. The interface and built-in comment signal dictionaries cover Turkish and English.
+
+**OpenTube Companion** açık YouTube videosunu ayrı bir analiz penceresine taşır. [Eklentiyi](docs/EXTENSION.md#kurulum) yerel veya HTTPS çalışma alanına bağlayabilirsin. Altyazılar videoda bulunan dilleri ve YouTube çevirilerini destekler. Arayüz ve yerleşik yorum sözlükleri Türkçe ve İngilizcedir.
+
 A self-hosted YouTube research dashboard. The interface supports Turkish and English. Channel analysis, comparison and scheduled alerts work with no AI provider or platform account. Compare channels, find unusual videos and explore comments or transcripts. Optional model profiles generate suggestions with source references.
 
 OpenTube, YouTube kanallarını karşılaştırmak, öne çıkan videoları bulmak ve yorumları incelemek için yerel olarak çalışan bir araştırma aracıdır. Kişisel ve eğitim amaçlı ticari olmayan kullanımlar için lisans koşullarına göz atın.

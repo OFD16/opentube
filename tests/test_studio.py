@@ -773,3 +773,46 @@ def test_mcp_session_expiry_and_history(client, tmp_path, monkeypatch):
     assert len(client.get("mcp/sessions").json()["sessions"]) == 1
     monkeypatch.setenv("OPENTUBE_ACCOUNTS", "1")
     assert mcp_activity.overview(tmp_path) == {"supported": False, "sessions": []}
+
+
+def test_multilingual_captions(client, monkeypatch):
+    from types import SimpleNamespace as Row
+
+    class Track:
+        def __init__(self, code, auto=False):
+            self.language_code = self.language = code
+            self.is_generated = auto
+            self.translation_languages = [Row(language_code="tr", language="Türkçe")]
+
+        def fetch(self):
+            return [
+                Row(start=i, text="Soru nedir?" if self.language == "tr" else "Bonjour monde")
+                for i in range(2001)
+            ]
+
+        def translate(self, code):
+            assert code == "tr"
+            return Track(code)
+
+    tracks = [Track("fr", True), Track("de")]
+    monkeypatch.setattr(media, "YouTubeTranscriptApi", lambda: Row(list=lambda vid: tracks))
+    path = "videos/abcdefghij0/transcript"
+    out = client.get(path).json()
+    assert out["source"] == "manual:de" and len(out["tracks"]) == 2
+    assert len(out["items"]) == 2000 and out["truncated"]
+    assert out["targets"][0]["code"] == "tr"
+    translated = client.get(path, params={"source": "auto:fr", "target": "tr"}).json()
+    assert translated["language"] == "tr" and translated["questions"] == 2000
+    assert translated["items"][1] == {"start": 1, "text": "Soru nedir?"}
+    for params in [{"source": "manual:jp"}, {"target": "xx"}]:
+        assert client.get(path, params=params).status_code == 422
+    tracks.extend([Track("en"), Track("tr", True), Track("tr")])
+    assert client.get(path).json()["source"] == "manual:tr"
+    tracks.clear()
+    assert client.get(path).json()["detail"] == "noCaption"
+
+    def blocked(vid):
+        raise studio.RequestBlocked(vid)
+
+    monkeypatch.setattr(media, "YouTubeTranscriptApi", lambda: Row(list=blocked))
+    assert client.get(path).json()["detail"] == "captionBlocked"

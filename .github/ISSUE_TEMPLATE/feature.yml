@@ -1,0 +1,26 @@
+name: Özellik öner / Feature request
+description: Bir kullanım senaryosu paylaş / Suggest a use case
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Kimin hangi sorunu var? / Who needs this and why?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Önerilen akış ve başarı ölçütü / Proposed flow and acceptance criteria
+    validations:
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Gerekli izinler, veri ve diller / Permissions, data and languages
+  - type: checkboxes
+    id: volunteer
+    attributes:
+      label: Katkı / Contribution
+      options:
+        - label: Geliştirmeye yardım edebilirim / I can help implement this

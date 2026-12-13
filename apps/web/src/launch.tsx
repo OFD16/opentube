@@ -714,6 +714,57 @@ function Guide() {
       </>,
     ],
     [
+      "extension",
+      english
+        ? "Browser extension and subtitles"
+        : "Tarayıcı eklentisi ve altyazılar",
+      <>
+        <p>
+          {english
+            ? "Download the repository ZIP, extract it and load the extension folder in Chrome or Edge using Developer mode → Load unpacked. Open a YouTube video, select a trusted local or HTTPS workspace and click Analyze video. Sign in on the destination site if prompted."
+            : "Depo ZIP dosyasını indirip aç. Chrome veya Edge eklentiler sayfasında Geliştirici modu → Paketlenmemiş öğe yükle ile extension klasörünü seç. YouTube videosunu aç, güvendiğin yerel veya HTTPS çalışma alanını seçip Videoyu analiz et düğmesine bas. Gerekirse açılan sitede giriş yap."}
+        </p>
+        <a href={repo + "/archive/refs/heads/main.zip"}>
+          {english ? "Download repository ZIP" : "Depoyu ZIP olarak indir"} ↗
+        </a>
+        <p>
+          {english
+            ? "Comments open first. Enable two-minute refresh while visible for comments or details. In Transcript, select a caption track and optionally a translation provided by YouTube. The analysis uses up to 2,000 segments in the selected language."
+            : "Önce yorumlar açılır. Yorumlarda veya ayrıntılarda iki dakikalık yenilemeyi açabilirsin. Altyazı bölümünde kaynağı ve varsa YouTube çevirisini seç. Analiz seçili dildeki ilk 2.000 bölümü kullanır."}
+        </p>
+        <a href={repo + "/blob/main/docs/EXTENSION.md"}>
+          {english ? "Extension guide" : "Eklenti rehberi"} ↗
+        </a>
+      </>,
+    ],
+    [
+      "contribute",
+      english ? "Contribute to OpenTube" : "OpenTube’a katkıda bulun",
+      <>
+        <p>
+          {english
+            ? "Start with a small issue. Fork the project, create a branch and submit a pull request with tests and screenshots for both languages. Read the license before submitting code."
+            : "Küçük bir görev seç. Depoyu fork et, dal oluştur ve test sonuçlarıyla birlikte çekme isteği gönder. Arayüz için iki dilde ekran görüntüsü ekle. Kod göndermeden önce lisansı incele."}
+        </p>
+        <a
+          href={
+            repo +
+            "/blob/main/" +
+            (english ? "CONTRIBUTING.md" : "docs/CONTRIBUTING.tr.md")
+          }
+        >
+          {english ? "Developer guide" : "Geliştirici rehberi"} ↗
+        </a>{" "}
+        ·{" "}
+        <a href={repo + "/issues/new/choose"}>
+          {english
+            ? "Report a bug or propose a feature"
+            : "Hata bildir veya özellik öner"}{" "}
+          ↗
+        </a>
+      </>,
+    ],
+    [
       "lisans",
       english ? "License and source code" : "Lisans ve kaynak kodu",
       <>

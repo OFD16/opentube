@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "OpenTube Companion",
+  "version": "0.1.0",
+  "description": "Analyze the current YouTube video in your local or hosted OpenTube workspace.",
+  "permissions": ["activeTab", "storage"],
+  "action": { "default_title": "OpenTube", "default_popup": "popup.html" }
+}

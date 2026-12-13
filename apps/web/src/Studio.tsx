@@ -1026,6 +1026,11 @@ function Suggestions({
   );
 }
 type Analysis = {
+  tracks?: { key: string; name: string; generated: boolean; code: string }[];
+  targets?: { name: string; code: string }[];
+  source?: string;
+  target?: string;
+  truncated?: boolean;
   counts?: Record<string, number>;
   topics?: { term: string; count: number }[];
 
@@ -1081,15 +1086,37 @@ export function Inspector({
     [query, filter] = useState("");
   const [flag, mark] = useState(""),
     [comments, write] = useState("");
-  function loadKind(k: string) {
+  const [poll, setPoll] = useState(false);
+  const [updated, stamp] = useState<Date>();
+  function loadKind(k: string, source = "", target = "") {
+    if (busy) return;
     task(async () => {
-      set(undefined);
+      if (kind !== k) {
+        set(undefined);
+        stamp(undefined);
+        setPoll(false);
+      }
+      changeKind(k);
+      const query =
+        k === "transcript" && source
+          ? "?" + new URLSearchParams({ source, target })
+          : "";
+      const next = await call(
+        "videos/" + encodeURIComponent(id!) + "/" + k + query,
+      );
+      set(next);
+      stamp(new Date());
       filter("");
       mark("");
-      changeKind(k);
-      set(await call("videos/" + encodeURIComponent(id!) + "/" + k));
     });
   }
+  useEffect(() => {
+    if (!poll || busy || !id || !["comments", "details"].includes(kind)) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) loadKind(kind);
+    }, 120000);
+    return () => clearInterval(timer);
+  }, [poll, busy, id, kind]);
   useEffect(() => {
     if (auto && id) loadKind("comments");
   }, [auto, id]);
@@ -1098,7 +1125,7 @@ export function Inspector({
       (!flag || x.flags?.includes(flag) || x.terms?.includes(flag)) &&
       x.text.toLocaleLowerCase(lang).includes(query.toLocaleLowerCase(lang)),
   );
-  const { items: _rows, cta, ...metrics } = result || {};
+  const { items: _rows, cta, tracks, targets, ...metrics } = result || {};
   useScreen({
     ...(id ? { video_id: id } : {}),
     ...(title ? { title, label: title } : {}),
@@ -1244,8 +1271,71 @@ export function Inspector({
         </article>
       )}
       {status}
+      {id && updated && (kind === "comments" || kind === "details") && (
+        <div className="controls">
+          <small>
+            {t("checkedAt")} · {updated.toLocaleTimeString(lang)}
+          </small>
+          <button
+            className="outline"
+            disabled={busy}
+            onClick={() => loadKind(kind)}
+          >
+            {t("refreshNow")}
+          </button>
+          <label>
+            <input
+              type="checkbox"
+              checked={poll}
+              onChange={(e) => setPoll(e.target.checked)}
+            />{" "}
+            {t("liveEvery")}
+          </label>
+        </div>
+      )}
       {result && (
         <article>
+          {tracks && (
+            <div className="subtitleTools">
+              <label>
+                {t("captionTrack")}
+                <select
+                  disabled={busy}
+                  value={result.source}
+                  onChange={(e) => loadKind("transcript", e.target.value)}
+                >
+                  {tracks.map((track) => (
+                    <option key={track.key} value={track.key}>
+                      {track.name} ({track.code}) ·{" "}
+                      {t(track.generated ? "autoTrack" : "manualTrack")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("translateTo")}
+                <select
+                  disabled={busy || !targets?.length}
+                  value={result.target}
+                  onChange={(e) =>
+                    loadKind("transcript", result.source, e.target.value)
+                  }
+                >
+                  <option value="">{t("originalText")}</option>
+                  {targets?.map((target) => (
+                    <option key={target.code} value={target.code}>
+                      {target.name} ({target.code})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small>
+                {t("language")} · {result.language}{" "}
+                {result.target && " · " + t("machineTranslation")}{" "}
+                {result.truncated && " · " + t("segmentLimit")}
+              </small>
+            </div>
+          )}
           {kind === "comments" && !result.items?.length && (
             <p>{t("noComments")}</p>
           )}
@@ -1324,6 +1414,12 @@ export function Inspector({
           )}
           {result.items?.length ? (
             <Suggestions
+              key={[
+                kind,
+                result.source,
+                result.target,
+                updated?.getTime(),
+              ].join(":")}
               lang={lang}
               kind={result.counts ? "comments" : "transcript"}
               rows={result.items}

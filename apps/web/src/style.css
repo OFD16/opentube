@@ -1653,3 +1653,23 @@ a.brand {
   color: inherit;
   text-decoration: none;
 }
+.subtitleTools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+}
+.subtitleTools label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.subtitleTools select {
+  width: 100%;
+  min-width: 0;
+}
+.subtitleTools small {
+  grid-column: 1/-1;
+}
+.inspector .controls input[type="checkbox"] {
+  width: auto;
+}

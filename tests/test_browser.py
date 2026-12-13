@@ -443,3 +443,97 @@ def test_product_tour(tmp_path, monkeypatch):
             )
             page.close()
         browser.close()
+
+
+def test_video_link_and_subtitles(tmp_path):
+    with sync_playwright() as pw, server(tmp_path) as url:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        page = browser.new_page(viewport={"width": 540, "height": 800})
+        page.set_default_timeout(6000)
+        page.route(
+            "**/videos/abcdefghij0/comments",
+            lambda r: r.fulfill(
+                json={"items": [{"text": "Hello viewer"}], "counts": {"question": 0}}
+            ),
+        )
+
+        def caption(route):
+            translated = "target=tr" in route.request.url
+            route.fulfill(
+                json={
+                    "tracks": [
+                        {
+                            "key": "manual:fr",
+                            "name": "French",
+                            "code": "fr",
+                            "generated": False,
+                        }
+                    ],
+                    "targets": [{"code": "tr", "name": "Turkish"}],
+                    "source": "manual:fr",
+                    "target": "tr" if translated else "",
+                    "language": "tr" if translated else "fr",
+                    "items": [
+                        {
+                            "start": 1,
+                            "text": "Merhaba dünya" if translated else "Bonjour monde",
+                        }
+                    ],
+                }
+            )
+
+        page.route("**/videos/abcdefghij0/transcript*", caption)
+        page.goto(url + "/app/#video=abcdefghij0")
+        view = page.locator(".inspector")
+        expect(view).to_contain_text("Hello viewer")
+        view.get_by_role("checkbox").check()
+        with page.expect_request("**/videos/abcdefghij0/comments"):
+            view.get_by_text("Şimdi yenile").click()
+        view.locator("button[aria-pressed]").nth(1).click()
+        expect(view).to_contain_text("Bonjour monde")
+        view.locator(".subtitleTools select").last.select_option("tr")
+        expect(view).to_contain_text("Merhaba dünya")
+        expect(view).to_contain_text("YouTube otomatik çevirisi")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        browser.close()
+
+
+def test_companion_popup():
+    with sync_playwright() as pw:
+        chrome = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        browser = pw.chromium.launch(channel="chrome" if chrome.exists() else None)
+        page = browser.new_page()
+        page.set_default_timeout(4000)
+        page.route(
+            "https://companion.test/*",
+            lambda r: r.fulfill(path=Path("extension") / r.request.url.rsplit("/", 1)[-1]),
+        )
+        page.add_init_script("""window.close=()=>{}; window.chrome ??= {};
+            window.chrome.storage={local:{get:async defaults=>defaults,set:async data=>window.saved=data}};
+            window.chrome.i18n={getUILanguage:()=>'en'};
+            window.chrome.tabs={query:async()=>[{url:'https://www.youtube.com/watch?v=abcdefghij0&list=personal',title:'Sample'}],create:async data=>window.opened=data};
+            window.chrome.windows={create:async data=>window.opened=data};""")
+        page.goto("https://companion.test/popup.html")
+        expect(page.locator("#video")).to_have_text("Sample")
+        page.locator("#analyze").click()
+        assert (
+            page.evaluate("window.opened.url")
+            == "http://localhost:3000/app/#video=abcdefghij0"
+        )
+        page.locator("#profile").select_option("own")
+        page.locator("#url").fill("http://example.org")
+        page.locator("#analyze").click()
+        expect(page.locator("#error")).to_contain_text("HTTPS")
+        page.locator("#profile").select_option("hosted")
+        page.locator("#url").fill("https://workspace.example.org")
+        page.locator("#analyze").click()
+        assert (
+            page.evaluate("window.opened.url")
+            == "https://workspace.example.org/app/#video=abcdefghij0"
+        )
+        assert page.evaluate("window.saved") == {
+            "hosted": "https://workspace.example.org",
+            "profile": "hosted",
+        }
+        browser.close()
