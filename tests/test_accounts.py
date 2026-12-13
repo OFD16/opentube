@@ -161,3 +161,34 @@ def test_chat_workspace_boundaries(hosted, monkeypatch):
         bob.post("conversations", json=dict(body, thread=result["thread"])).status_code == 404
     )
     assert alice.get(path + "/files/1").content == b"Hello"
+
+
+def test_public_origin_behind_http_proxy(hosted, monkeypatch):
+    monkeypatch.setattr(main, "public_host", "testserver")
+    path = "http://testserver/api/v1/auth/register"
+    for invalid in [
+        "http://testserver",
+        "https://testserver.evil.example",
+        "https://testserver:9999",
+        "null",
+    ]:
+        res = hosted.post(
+            path, json={}, headers={"Origin": invalid, "X-Forwarded-Host": "evil.example"}
+        )
+        assert res.status_code == 403 and res.json() == {"detail": "origin"}
+    assert (
+        hosted.post(
+            path,
+            json={},
+            headers=[("origin", "https://testserver"), ("origin", "https://evil.example")],
+        ).status_code
+        == 403
+    )
+    data = dict(
+        email="proxy@example.org",
+        password=secrets.token_urlsafe(20),
+        invite=accounts.issue_invite(),
+    )
+    res = hosted.post(path, json=data, headers={"Origin": "https://testserver"})
+    assert res.is_success and "Secure" in res.headers["set-cookie"]
+    assert hosted.get("auth/session").json()["user"]["email"] == data["email"]

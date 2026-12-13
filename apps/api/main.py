@@ -34,11 +34,16 @@ async def invalid(request, exc):
 @app.middleware("http")
 async def prevent_cross_origin(request, call_next):
 
-    if request.method not in ("GET", "HEAD") and request.headers.get("origin") not in (
-        None,
-        str(request.base_url).rstrip("/"),
-    ):
-        return JSONResponse({"detail": "origin"}, 403)
+    if request.method not in ("GET", "HEAD") and "origin" in request.headers:
+        # TLS may terminate at the proxy. Pin the public origin to the configured
+        # HTTPS hostname without relying on client-supplied forwarding headers.
+        expected = (
+            f"https://{public_host}"
+            if public_host and request.url.hostname == public_host
+            else str(request.base_url).rstrip("/")
+        )
+        if request.headers.getlist("origin") != [expected]:
+            return JSONResponse({"detail": "origin"}, 403)
     path = request.url.path
     if (
         tenancy.hosted()
