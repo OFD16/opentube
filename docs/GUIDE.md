@@ -20,17 +20,15 @@ The password is never returned to the browser. A blank secret preserves the old 
 
 In account mode select **Forgot password** at /app/. The link works once within 30 minutes. Use at least 12 characters and sign in again. Success revokes previous browser sessions and hosted MCP grants. The request response is identical for unknown addresses and mail delivery failures. Community mode has no account password.
 
-To reuse one trusted sender across accounts, enable and test SMTP in the operator’s settings. In the deployed app container run the following command with the operator’s registered address.
+In **Settings → SMTP**, an administrator with the existing invitation management role can save, enable and test a trusted profile, then check **Use this SMTP account for system emails**. This takes effect immediately and persists in accounts.db. Keep both data and vault volumes. Only the selected administrator can uncheck the option. Uncheck it before changing the SMTP profile. Revoking that administrator’s role removes the selection. Give the role only to trusted operators who may handle account recovery links.
 
-```sh
-cd /app && .venv/bin/python -m apps.api.accounts smtp-owner owner@example.org
-```
+Password resets go to the registered address. Reports and tests keep their configured recipient. In Settings → Invitations, create or reopen your own active invitation to send its existing link by email. Each link allows one successful send. Delivery uses the shared sender and consumes no additional invite slot. The recipient can forward the link, so share it privately. Without a shared sender, copy and share the invitation manually.
 
-Copy the printed OPENTUBE_RESET_SMTP_OWNER assignment into Dokploy Environment and redeploy. It identifies a workspace, never the password. Preserve the vault and data volumes. The recipient is always the registered address, even when the SMTP profile has a different report recipient. Use a trusted operator account because its SMTP changes affect recovery for everyone.
+Existing servers may still pin a workspace with OPENTUBE_RESET_SMTP_OWNER or set OPENTUBE_RESEND_API_KEY. These server overrides lock the dashboard selection. To obtain a workspace ID for an optional server override, run `cd /app && .venv/bin/python -m apps.api.accounts smtp-owner owner@example.org` with the trusted account address.
 
 On opentube.com.tr the shared profile must use smtp.resend.com. Personal SMTP is never used there. Alternatively supply OPENTUBE_RESEND_API_KEY as a server secret. This takes precedence over the saved profile. OPENTUBE_RESET_FROM defaults to info@opentube.com.tr on that domain. Set a verified sender explicitly for other domains. If OPENTUBE_SMTP_HOST restricts outbound delivery, include the sender host.
 
-On other hosts without either central setting, recovery uses the target account’s own enabled SMTP connection. Users without one cannot receive a reset email. Configure a central sender before opening registration. Public links use HTTPS and OPENTUBE_PUBLIC_HOST. Loopback links default to http://localhost:3002 and respect OPENTUBE_ACCOUNTS_PORT. Verify delivery on a test account you control. Check server logs for Password reset delivery failed if nothing arrives.
+On other hosts without a selected or pinned sender, recovery uses the target account’s own enabled SMTP connection. Users without one cannot receive a reset email. Configure a central sender before opening registration. Public links use HTTPS and OPENTUBE_PUBLIC_HOST. Loopback links default to http://localhost:3002 and respect OPENTUBE_ACCOUNTS_PORT. Verify delivery on a test account you control. Check server logs for Password reset delivery failed if nothing arrives.
 
 ## Channel plan
 

@@ -791,6 +791,11 @@ function Guide() {
         <CopyBox text="cd /app && .venv/bin/python -m apps.api.accounts grant-invites owner@example.com" />
         <p>
           {english
+            ? "Only grant this role to trusted administrators. Under Settings → SMTP, enable and save a profile, then check Use this SMTP account for system emails. It sends password resets and invitations for all members. In Invitations, create a link and choose Send by email."
+            : "Bu yetkiyi yalnızca güvendiğin yöneticilere ver. Ayarlar → SMTP altında hesabı etkinleştirip kaydet ve Sistem e-postaları için bu SMTP hesabını kullan seçeneğini işaretle. Tüm üyelerin şifre sıfırlama ve davet iletileri bu hesaptan gider. Davetler bölümünde bağlantı oluşturup E-posta ile gönder seçeneğini kullanabilirsin."}
+        </p>
+        <p>
+          {english
             ? "Forgot password sends a single-use 30-minute link to your registered address if email delivery is set up. Keep the invite code private. The homepage shows the tour and /app/ opens sign-in. Leave OPENTUBE_AI_ENDPOINTS empty for automatic access to public HTTPS providers on port 443. To restrict access, list exact base URLs separated by commas. For email, leave OPENTUBE_SMTP_HOST empty to allow public SMTP providers or list permitted hosts separated by commas. Back up data and encryption keys before updating."
             : "E-posta gönderimi ayarlıysa Şifremi unuttum ile kayıtlı adresine 30 dakikalık tek kullanımlık bağlantı alabilirsin. Davet kodunu özel tut. Ana sayfada tanıtım, /app/ altında hesap girişi açılır. Herkese açık HTTPS sağlayıcılarına (port 443) otomatik bağlanmak için OPENTUBE_AI_ENDPOINTS boş kalabilir. Erişimi sınırlamak için temel adresleri virgülle ayır. Herkese açık SMTP servisleri için OPENTUBE_SMTP_HOST boş kalabilir. Kısıtlamak istersen izin verilen alan adlarını virgülle ayır. Güncellemeden önce verileri ve şifreleme anahtarlarını yedekle."}{" "}
           <a href={repo + "/blob/main/SECURITY.md"}>

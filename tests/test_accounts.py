@@ -522,3 +522,74 @@ def test_creator_registration_and_isolation(hosted, monkeypatch):
     assert bob.put("creator", json=goal).status_code == 429
     assert hosted.delete("creator").is_success and hosted.get("creator").json() is None
     assert bob.get("creator").json()["goal"] == goal
+
+
+def test_system_mail_selection_and_invitations(hosted, monkeypatch):
+    from packages import connect, tenancy
+
+    monkeypatch.delenv("OPENTUBE_RESET_SMTP_OWNER", raising=False)
+    monkeypatch.delenv("OPENTUBE_RESEND_API_KEY", raising=False)
+    monkeypatch.setattr(main, "public_host", "opentube.com.tr")
+    admin = "operator@example.org"
+    create(hosted, admin)
+    accounts.manage_invites(admin, True)
+    member = TestClient(main.app, base_url="https://testserver/api/v1/")
+    create(member, "member@example.org")
+    path = "auth/system-mail"
+    enable = {"enabled": True}
+    assert member.get(path).json() == {"available": False}
+    assert member.put(path, json=enable).status_code == 403
+    assert hosted.put(path, json=enable).status_code == 409
+    with accounts.registry() as db:
+        owner = db.execute("SELECT id FROM accounts WHERE email=?", (admin,)).fetchone()[0]
+    with tenancy.workspace(owner):
+        profile = connect.SMTP(
+            host="smtp.example.org",
+            port=587,
+            security="STARTTLS",
+            username="resend",
+            secret=secrets.token_urlsafe(),
+            sender="info@opentube.com.tr",
+            recipient="reports@example.org",
+        )
+        connect.store(profile)
+        assert hosted.put(path, json=enable).status_code == 422
+        profile.host = "smtp.resend.com"
+        connect.store(profile)
+    assert hosted.put(path, json=enable).json()["selected"]
+    assert hosted.get(path).json()["selected"]
+    assert hosted.delete("settings/smtp").status_code == 409
+    assert member.get(path).json() == {"available": True}
+    sent = []
+    monkeypatch.setattr(
+        connect,
+        "deliver",
+        lambda cfg, subject, lines, link: sent.append((cfg["recipient"], cfg["sender"], link)),
+    )
+    member.post(
+        "auth/password/forgot", json={"email": "member@example.org"}
+    ).raise_for_status()
+    assert sent[0][:2] == ("member@example.org", "info@opentube.com.tr")
+    invite = member.post("auth/invites").json()
+    delivery = "auth/invites/" + invite["id"] + "/email"
+    target = {"email": "guest@example.org"}
+    assert hosted.post(delivery, json=target).status_code == 404
+    assert member.post(delivery, json=target).is_success
+    assert sent[-1] == (
+        "guest@example.org",
+        "info@opentube.com.tr",
+        "https://opentube.com.tr/app/#invite=" + invite["code"],
+    )
+    assert member.get("auth/invites").json()[0]["emailed"]
+    assert member.post(delivery, json=target).status_code == 409
+    assert len(sent) == 2
+    assert member.get("auth/invites?summary=true").json()["remaining"] == 2
+    accounts.manage_invites("member@example.org", True)
+    assert member.put(path, json=enable).status_code == 409
+    assert hosted.put(path, json={"enabled": False}).json()["available"] is False
+    assert hosted.put(path, json=enable).is_success
+    accounts.manage_invites(admin, False)
+    assert hosted.get(path).json() == {"available": False}
+    monkeypatch.setenv("OPENTUBE_RESET_SMTP_OWNER", owner)
+    assert member.get(path).json()["locked"]
+    assert member.put(path, json=enable).status_code == 409

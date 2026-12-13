@@ -221,6 +221,18 @@ export const text = {
     "Çok fazla deneme. Beş dakika sonra tekrar dene.",
     "Too many attempts. Try again in five minutes.",
   ],
+  mailLocked: [
+    "Sistem göndericisi sunucu ayarlarında veya başka bir yönetici hesabında seçilmiş.",
+    "The server or another administrator has already selected the system sender.",
+  ],
+  mailResend: [
+    "Bu kurulumda sistem e-postaları için smtp.resend.com kullan.",
+    "Use smtp.resend.com for system mail on this installation.",
+  ],
+  mailActive: [
+    "Şifre sıfırlama ve davetler bu hesaptan gönderiliyor. SMTP ayarlarını değiştirmek için önce seçimi kaldır.",
+    "This account sends password resets and invitations. Uncheck it before changing SMTP settings.",
+  ],
   smtpRecipient: [
     "Alıcı alanına raporları alacak geçerli bir e-posta adresi yaz.",
     "Enter a valid recipient email for reports.",

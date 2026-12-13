@@ -4,7 +4,7 @@ import os
 import secrets
 import threading
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, UploadFile
@@ -317,13 +317,15 @@ def store(body: connect.SMTP | connect.Provider, slot: int = 0):
             connect.smtp_addresses(body.host, body.port, body.security)
         else:
             connect.providers.endpoint_addresses(body.endpoint)
-    connect.store(body, slot)
+    with accounts.smtp_change() if body.kind == "smtp" else nullcontext():
+        connect.store(body, slot)
     return settings(body.kind, slot)
 
 
 @router.delete("/settings/{kind}")
 def remove(kind: Kind, slot: int = 0):
-    (connect.vault() / profile_key(kind, slot)).unlink(missing_ok=True)
+    with accounts.smtp_change() if kind == "smtp" else nullcontext():
+        (connect.vault() / profile_key(kind, slot)).unlink(missing_ok=True)
     return {"ok": True}
 
 

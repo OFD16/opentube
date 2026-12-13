@@ -600,6 +600,9 @@ def test_invitation_link(tmp_path, monkeypatch):
         cli("grant-invites", email)
         owner.goto(url + "/app/")
         owner.locator("nav").get_by_text("Ayarlar").click()
+        expect(
+            owner.get_by_label("Sistem e-postaları için bu SMTP hesabını kullan")
+        ).to_be_disabled()
         owner.get_by_text("Davet oluştur").click()
         link = owner.locator(".inviteLink input").input_value()
         owner.reload()
@@ -618,6 +621,9 @@ def test_invitation_link(tmp_path, monkeypatch):
         guest.locator("nav").get_by_text("Ayarlar").click()
         expect(guest.locator(".studio h1")).to_have_text("Ayarlar")
         expect(guest.locator(".inviteStats strong").first).to_have_text("3 / 3")
+        expect(
+            guest.get_by_label("Sistem e-postaları için bu SMTP hesabını kullan")
+        ).to_have_count(0)
         for _ in range(3):
             guest.get_by_text("Davet oluştur").click()
         expect(guest.get_by_text("Davet oluştur")).to_be_disabled()
@@ -631,6 +637,41 @@ def test_invitation_link(tmp_path, monkeypatch):
         expect(owner.locator(".inviteStats strong").last).to_have_text("1")
         expect(owner.locator(".inviteRow button")).to_have_count(2)
         expect(owner.locator(".inviteLink")).to_have_count(0)
+        from apps.api import accounts
+        from packages import connect, tenancy
+
+        with accounts.registry() as db:
+            workspace = db.execute(
+                "SELECT id FROM accounts WHERE email=?", (email,)
+            ).fetchone()[0]
+        with tenancy.workspace(workspace):
+            connect.store(
+                connect.SMTP(
+                    host="smtp.resend.com",
+                    port=587,
+                    security="STARTTLS",
+                    username="resend",
+                    secret=secrets.token_urlsafe(),
+                    sender="info@example.org",
+                    recipient=email,
+                )
+            )
+        owner.reload()
+        owner.locator("nav").get_by_text("Ayarlar").click()
+        selector = owner.get_by_label("Sistem e-postaları için bu SMTP hesabını kullan")
+        selector.click()
+        expect(
+            owner.get_by_text(
+                "Şifre sıfırlama ve davetler bu hesaptan gönderiliyor.", exact=False
+            )
+        ).to_be_visible()
+        owner.reload()
+        owner.locator("nav").get_by_text("Ayarlar").click()
+        expect(selector).to_be_checked()
+        owner.get_by_text("Davet oluştur").click()
+        expect(owner.get_by_label("Davet alıcısı")).to_be_visible()
+        selector.click()
+        expect(owner.get_by_label("Davet alıcısı")).to_have_count(0)
         browser.close()
 
 

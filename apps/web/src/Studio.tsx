@@ -814,7 +814,19 @@ function Automation({ lang, page, c, go }: Props) {
     </>
   );
 }
-function MailSettings({ lang }: { lang: Lang }) {
+type SystemMail = { available: boolean; selected?: boolean; locked?: boolean };
+function MailSettings({
+  lang,
+  hosted,
+  system,
+  change,
+}: {
+  lang: Lang;
+  hosted: boolean;
+  system?: SystemMail;
+  change: (s: SystemMail) => void;
+}) {
+  const tr = lang === "tr";
   const kind = "smtp",
     suffix = "?slot=0";
   const { task, status, busy, t, m } = useTask(lang);
@@ -833,9 +845,10 @@ function MailSettings({ lang }: { lang: Lang }) {
     [result, done] = useState(""),
     [dirty, edit] = useState(false);
   useEffect(() => {
-    task(async () =>
-      set({ ...defaults, ...(await call("settings/" + kind + suffix)) }),
-    );
+    task(async () => {
+      set({ ...defaults, ...(await call("settings/" + kind + suffix)) });
+      if (hosted) change(await call("auth/system-mail"));
+    });
   }, []);
   function update(key: string, val: string | number | boolean) {
     set({ ...profile, [key]: val });
@@ -845,6 +858,46 @@ function MailSettings({ lang }: { lang: Lang }) {
   return (
     <article>
       <h2>SMTP</h2>
+      {system?.selected !== undefined && (
+        <div
+          style={{ padding: 14, background: "var(--tint)", borderRadius: 10 }}
+        >
+          <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <input
+              style={{ width: "auto" }}
+              type="checkbox"
+              checked={system.selected}
+              disabled={
+                busy ||
+                system.locked ||
+                (!system.selected && (dirty || !profile.enabled))
+              }
+              onChange={(e) => {
+                const enabled = e.currentTarget.checked;
+                done("");
+                task(async () => {
+                  change(await call("auth/system-mail", "PUT", { enabled }));
+                  done(t("done"));
+                });
+              }}
+            />
+            <strong>
+              {tr
+                ? "Sistem e-postaları için bu SMTP hesabını kullan"
+                : "Use this SMTP account for system emails"}
+            </strong>
+          </label>
+          <small>
+            {system.locked
+              ? t("mailLocked")
+              : system.selected
+                ? t("mailActive")
+                : tr
+                  ? "Önce etkin SMTP ayarlarını kaydet. Seçtiğinde tüm üyelerin şifre sıfırlama ve davet e-postaları bu hesaptan gider."
+                  : "Save an enabled SMTP profile first. Once selected, it sends password resets and invitations for all members."}
+          </small>
+        </div>
+      )}
       <p>
         {lang === "tr"
           ? "Alıcı, rapor ve test iletilerinin gönderileceği e-posta adresidir."
@@ -858,55 +911,65 @@ function MailSettings({ lang }: { lang: Lang }) {
             : "Username resend, password is your Resend API key. Verify the sender domain in Resend."}
         </p>
       )}
-      <div className="fields">
-        {Object.keys(defaults)
-          .filter((k) => k !== "kind" && k !== "enabled")
-          .map((k) => (
-            <label key={k}>
-              {t(k)}
-              {["host", "sender", "recipient", "port"].includes(k) ? " *" : ""}
-              {k === "security" ? (
-                <select
-                  value={String(profile[k])}
-                  onChange={(e) => update(k, e.target.value)}
-                >
-                  {["STARTTLS", "TLS", "local"].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  required={["host", "sender", "recipient", "port"].includes(k)}
-                  type={
-                    ["sender", "recipient"].includes(k)
-                      ? "email"
-                      : k === "secret"
-                        ? "password"
-                        : typeof defaults[k] === "number"
-                          ? "number"
-                          : "text"
-                  }
-                  placeholder={
-                    k === "secret" && profile.hasSecret ? "••••••••" : ""
-                  }
-                  value={String(profile[k])}
-                  onChange={(e) =>
-                    update(
+      <fieldset
+        style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+        disabled={system?.selected}
+      >
+        <div className="fields">
+          {Object.keys(defaults)
+            .filter((k) => k !== "kind" && k !== "enabled")
+            .map((k) => (
+              <label key={k}>
+                {t(k)}
+                {["host", "sender", "recipient", "port"].includes(k)
+                  ? " *"
+                  : ""}
+                {k === "security" ? (
+                  <select
+                    value={String(profile[k])}
+                    onChange={(e) => update(k, e.target.value)}
+                  >
+                    {["STARTTLS", "TLS", "local"].map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    required={["host", "sender", "recipient", "port"].includes(
                       k,
-                      typeof defaults[k] === "number"
-                        ? +e.target.value
-                        : e.target.value,
-                    )
-                  }
-                />
-              )}
-            </label>
-          ))}
-      </div>
+                    )}
+                    type={
+                      ["sender", "recipient"].includes(k)
+                        ? "email"
+                        : k === "secret"
+                          ? "password"
+                          : typeof defaults[k] === "number"
+                            ? "number"
+                            : "text"
+                    }
+                    placeholder={
+                      k === "secret" && profile.hasSecret ? "••••••••" : ""
+                    }
+                    value={String(profile[k])}
+                    onChange={(e) =>
+                      update(
+                        k,
+                        typeof defaults[k] === "number"
+                          ? +e.target.value
+                          : e.target.value,
+                      )
+                    }
+                  />
+                )}
+              </label>
+            ))}
+        </div>
+      </fieldset>
       <div className="controls">
         <label>
           <input
             type="checkbox"
+            disabled={system?.selected}
             checked={!!profile.enabled}
             onChange={(e) => update("enabled", e.target.checked)}
           />
@@ -917,6 +980,7 @@ function MailSettings({ lang }: { lang: Lang }) {
             key={k}
             disabled={
               busy ||
+              (system?.selected && ["save", "delete"].includes(k)) ||
               (["test", "send"].includes(k) && (dirty || !profile.enabled))
             }
             className={k === "save" ? "primary" : "outline"}
@@ -1691,6 +1755,7 @@ export function History({ lang, c }: { lang: Lang; c: Report }) {
 
 export function Studio(props: Props) {
   const { page, lang } = props;
+  const [system, setSystem] = useState<SystemMail>();
   let screen: ReactNode;
   if (page === 5 || page === 6) screen = <Discovery {...props} />;
   else if (page <= 9) screen = <Automation {...props} />;
@@ -1699,11 +1764,18 @@ export function Studio(props: Props) {
   else
     screen = (
       <>
-        {props.canInvite && <Invitations lang={lang} />}
+        {props.canInvite && (
+          <Invitations lang={lang} mail={system?.available} />
+        )}
         <McpSessions lang={lang} account={props.account} />
         <Approvals lang={lang} />
         <Profiles lang={lang} />
-        <MailSettings lang={lang} />
+        <MailSettings
+          lang={lang}
+          hosted={!!props.account}
+          system={system}
+          change={setSystem}
+        />
         <article>
           <strong>OpenTube · © 2026 Ömer Faruk Demirsoy (OFD16)</strong>
           <p>

@@ -44,6 +44,11 @@ def registry():
         CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
         CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,expires INTEGER);
         CREATE TABLE IF NOT EXISTS invite_managers(owner TEXT PRIMARY KEY REFERENCES accounts ON DELETE CASCADE);
+        CREATE TABLE IF NOT EXISTS system_mail(
+            id INTEGER PRIMARY KEY CHECK(id=1),
+            owner TEXT NOT NULL REFERENCES invite_managers(owner) ON DELETE CASCADE);
+        CREATE TABLE IF NOT EXISTS invite_delivery(
+            token TEXT PRIMARY KEY REFERENCES invites(token) ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS invite_owners(
             token TEXT PRIMARY KEY REFERENCES invites(token) ON DELETE CASCADE,
             owner TEXT NOT NULL REFERENCES accounts(id));
@@ -193,10 +198,12 @@ def active_invites(summary: bool = False):
                 "expires": r["expires"],
                 "issuer": r["email"] if admin else None,
                 "mine": r["owner"] == owner,
+                "emailed": bool(r["emailed"]),
             }
             for r in db.execute(
                 """
-                SELECT i.token,i.expires,a.email,o.owner FROM invites i
+                SELECT i.token,i.expires,a.email,o.owner,d.token AS emailed FROM invites i
+                LEFT JOIN invite_delivery d ON d.token=i.token
                 LEFT JOIN invite_owners o ON o.token=i.token
                 LEFT JOIN accounts a ON a.id=o.owner
                 WHERE i.expires>? AND (? OR o.owner=?) ORDER BY i.expires DESC
@@ -323,8 +330,132 @@ class Reset(BaseModel):
     password: SecretStr = Field(min_length=12, max_length=256)
 
 
+def mail_base(host):
+    return (
+        "https://" + host
+        if host
+        else "http://localhost:" + str(int(os.getenv("OPENTUBE_ACCOUNTS_PORT", "3002")))
+    )
+
+
+def pinned_sender():
+    return bool(
+        os.getenv("OPENTUBE_RESEND_API_KEY")
+        or os.getenv("OPENTUBE_RESET_SMTP_OWNER", "").strip()
+    )
+
+
+def selected_sender(db):
+    row = db.execute("SELECT owner FROM system_mail WHERE id=1").fetchone()
+    return row[0] if row else None
+
+
+def official_host(host):
+    return host in {"opentube.com.tr", "www.opentube.com.tr"}
+
+
+@contextmanager
+def smtp_change():
+    if not tenancy.hosted():
+        yield
+        return
+    with registry() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if selected_sender(db) == tenancy.current.get() and not pinned_sender():
+            raise HTTPException(409, "mailActive")
+        yield
+
+
+class MailChoice(BaseModel):
+    enabled: bool
+
+
+@router.get("/system-mail")
+def mail_status():
+    require_host()
+    owner = tenancy.current.get()
+    with registry() as db:
+        shared = selected_sender(db)
+        pinned = pinned_sender()
+        status = {"available": bool(pinned or shared)}
+        if manager(db, owner):
+            status.update(
+                selected=shared == owner and not pinned,
+                locked=pinned or bool(shared and shared != owner),
+            )
+        return status
+
+
+@router.put("/system-mail")
+def choose_sender(body: MailChoice, request: Request):
+    require_host()
+    owner = tenancy.current.get()
+    with registry() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if not manager(db, owner):
+            raise HTTPException(403, "forbidden")
+        if pinned_sender() or selected_sender(db) not in (None, owner):
+            raise HTTPException(409, "mailLocked")
+        if body.enabled:
+            profile = connect.config("smtp")
+            if (
+                official_host(request.app.state.api.public_host)
+                and profile["host"].lower() != "smtp.resend.com"
+            ):
+                raise HTTPException(422, "mailResend")
+            if profile.get("username") and not profile.get("secret"):
+                raise HTTPException(422, "smtpAuth")
+            db.execute("INSERT OR REPLACE INTO system_mail VALUES(1,?)", (owner,))
+        else:
+            db.execute("DELETE FROM system_mail WHERE owner=?", (owner,))
+    return mail_status()
+
+
+class InviteMail(BaseModel):
+    email: EmailStr
+    en: bool = False
+
+
+@router.post("/invites/{ref}/email")
+def email_invite(ref: str, body: InviteMail, request: Request):
+    owner = invite_owner()
+    host = request.app.state.api.public_host
+    limit(request, owner, "invite-email")
+    invitation = copy_invite(ref)
+    with registry() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            """SELECT i.token FROM invites i JOIN invite_owners o USING(token)
+          JOIN invite_links l USING(token) WHERE o.owner=? AND l.lookup=? AND i.expires>?""",
+            (owner, digest(invitation["code"]), int(time.time())),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "missing")
+        if not db.execute(
+            "INSERT OR IGNORE INTO invite_delivery VALUES(?)", (row[0],)
+        ).rowcount:
+            raise HTTPException(409, "inviteSent")
+    try:
+        send_system(
+            host,
+            str(body.email),
+            "Your OpenTube invitation" if body.en else "OpenTube davetin",
+            [
+                "Use this personal link once before the invitation expires."
+                if body.en
+                else "Davetin süresi dolmadan bu tek kullanımlık bağlantıyla hesabını açabilirsin."
+            ],
+            mail_base(host) + "/app/#invite=" + invitation["code"],
+        )
+    except Exception:
+        with registry() as db:
+            db.execute("DELETE FROM invite_delivery WHERE token=?", (row[0],))
+        raise HTTPException(502, "mailUnavailable") from None
+    return {"ok": True}
+
+
 def recovery_sender(host, owner, email):
-    official = host in {"opentube.com.tr", "www.opentube.com.tr"}
+    official = official_host(host)
     key = os.getenv("OPENTUBE_RESEND_API_KEY")
     if key:
         sender = os.getenv("OPENTUBE_RESET_FROM") or (
@@ -340,13 +471,21 @@ def recovery_sender(host, owner, email):
             recipient=email,
         ).model_dump()
     shared = os.getenv("OPENTUBE_RESET_SMTP_OWNER", "").strip()
-    if official and not shared:
+    if not shared:
+        with registry() as db:
+            shared = selected_sender(db)
+    if (official or not owner) and not shared:
         raise ValueError("missing shared sender")
     with tenancy.workspace(shared or owner):
         profile = connect.config("smtp")
     if official and profile["host"].lower() != "smtp.resend.com":
         raise ValueError("expected Resend")
     return {**profile, "recipient": email}
+
+
+def send_system(host, email, subject, lines, link, *, fallback_owner=None):
+    cfg = recovery_sender(host, fallback_owner, email)
+    connect.deliver(cfg, subject, lines, link=link)
 
 
 def send_recovery(host, email, en):
@@ -358,12 +497,6 @@ def send_recovery(host, email, en):
         if not account:
             return
         owner = account["id"]
-        cfg = recovery_sender(host, owner, email)
-        base = (
-            "https://" + host
-            if host
-            else "http://localhost:" + str(int(os.getenv("OPENTUBE_ACCOUNTS_PORT", "3002")))
-        )
         token = secrets.token_urlsafe(32)
         now = int(time.time())
         with registry() as db:
@@ -374,15 +507,17 @@ def send_recovery(host, email, en):
             ).rowcount:
                 return
         try:
-            connect.deliver(
-                cfg,
+            send_system(
+                host,
+                email,
                 "Reset your OpenTube password" if en else "OpenTube şifreni sıfırla",
                 [
                     "This link works once for 30 minutes. Ignore this email if you didn't request it."
                     if en
                     else "Bu bağlantı 30 dakika geçerli ve tek kullanımlık. Talep sana ait değilse bu e-postayı yok say."
                 ],
-                link=base + "/app/#reset=" + token,
+                link=mail_base(host) + "/app/#reset=" + token,
+                fallback_owner=owner,
             )
         except Exception:
             with registry() as db:

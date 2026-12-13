@@ -11,12 +11,13 @@ type Summary = {
     id: string;
     expires: number;
     mine: boolean;
+    emailed?: boolean;
     issuer: string | null;
   }[];
   joined: number;
   recent: { joined: number; issuer: string | null; guest: string }[];
 };
-export function Invitations({ lang }: { lang: Lang }) {
+export function Invitations({ lang, mail }: { lang: Lang; mail?: boolean }) {
   const tr = lang === "tr";
   const [summary, setSummary] = useState<Summary>();
   const [limit, setLimit] = useState("");
@@ -33,6 +34,7 @@ export function Invitations({ lang }: { lang: Lang }) {
   const [issued, setIssued] = useState<{ code: string; id: string }>();
   const code = issued?.code || "";
   const [busy, setBusy] = useState(false);
+  const [sent, markSent] = useState<string[]>([]);
   const [note, setNote] = useState("");
   async function update(action?: string) {
     setBusy(true);
@@ -192,6 +194,71 @@ export function Invitations({ lang }: { lang: Lang }) {
             aria-label={tr ? "Davet bağlantısı" : "Invitation link"}
             onFocus={(e) => e.target.select()}
           />
+          {mail &&
+            issued &&
+            (sent.includes(issued.id) ||
+            items.some((i) => i.id === issued.id && i.emailed) ? (
+              <p>
+                {tr
+                  ? "Davet e-posta ile gönderildi."
+                  : "Invitation sent by email."}
+              </p>
+            ) : (
+              <form
+                key={issued.id}
+                className="controls"
+                style={{
+                  height: "auto",
+                  padding: 0,
+                  background: "none",
+                  border: 0,
+                }}
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const email = String(
+                    new FormData(e.currentTarget).get("email"),
+                  ).trim();
+                  setBusy(true);
+                  setNote("");
+                  try {
+                    await call("auth/invites/" + issued.id + "/email", "POST", {
+                      email,
+                      en: !tr,
+                    });
+                    markSent((old) => [...old, issued.id]);
+                  } catch (err) {
+                    const reason = (err as Error).message;
+                    if (reason === "inviteSent")
+                      markSent((old) => [...old, issued.id]);
+                    else
+                      setNote(
+                        reason === "rateLimit"
+                          ? tr
+                            ? "Gönderim sınırına ulaştın. Daha sonra tekrar dene."
+                            : "Sending limit reached. Try again later."
+                          : tr
+                            ? "E-posta gönderilemedi. Bağlantıyı kopyalayabilirsin."
+                            : "Email delivery failed. You can still copy the link.",
+                      );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <input
+                  style={{ flex: "1 1 200px", minWidth: 0 }}
+                  type="email"
+                  maxLength={254}
+                  name="email"
+                  required
+                  aria-label={tr ? "Davet alıcısı" : "Invite recipient"}
+                  placeholder="name@example.com"
+                />
+                <button className="primary" disabled={busy}>
+                  {tr ? "E-posta ile gönder" : "Send by email"}
+                </button>
+              </form>
+            ))}
           <div className="controls">
             <button className="outline" onClick={() => copy(link)}>
               <Copy />
